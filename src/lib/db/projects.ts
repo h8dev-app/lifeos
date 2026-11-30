@@ -1,6 +1,7 @@
 /** Projects and milestones (SQLite). Pure logic: lib/projects/projects.ts. */
 import { isIconName } from "../ui/iconNames";
 import { parseKeywords, PROJECT_COLORS, uniqueSlug, type Milestone, type Project, type ProjectStatus } from "../projects/projects";
+import { normalizeModules, type ProjectModule } from "../projects/modules";
 import { getDb, newId, nowIso } from "./client";
 
 interface ProjectRow {
@@ -16,7 +17,14 @@ interface ProjectRow {
   folder: string | null;
   repo: string | null;
   keywords: string | null;
+  modules: string | null;
+  created_at: string;
 }
+
+const parseModules = (raw: string | null): ProjectModule[] => {
+  if (raw === null) return normalizeModules(null);
+  try { return normalizeModules(JSON.parse(raw)); } catch { return normalizeModules(null); }
+};
 
 const toProject = (r: ProjectRow): Project => ({
   id: r.id,
@@ -31,6 +39,8 @@ const toProject = (r: ProjectRow): Project => ({
   folder: r.folder,
   repo: r.repo,
   keywords: parseKeywords(r.keywords),
+  modules: parseModules(r.modules),
+  createdAt: r.created_at,
 });
 
 export async function listProjects(): Promise<Project[]> {
@@ -43,7 +53,7 @@ export async function listProjects(): Promise<Project[]> {
 }
 
 /** Everything the dialog edits. */
-export type ProjectInput = Omit<Project, "id" | "slug">;
+export type ProjectInput = Omit<Project, "id" | "slug" | "createdAt">;
 
 export async function createProject(p: Pick<ProjectInput, "name"> & Partial<ProjectInput>): Promise<Project> {
   const db = await getDb();
@@ -54,11 +64,11 @@ export async function createProject(p: Pick<ProjectInput, "name"> & Partial<Proj
   const name = p.name.trim().slice(0, 60);
   await db.execute(
     `INSERT INTO projects (id, name, slug, color, icon, status, description, due_date, notes_folder, folder, repo, keywords,
-       created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)`,
+       modules, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)`,
     [id, name, uniqueSlug(name, taken), p.color ?? PROJECT_COLORS[n % PROJECT_COLORS.length], p.icon ?? null,
      p.status ?? "active", p.description ?? null, p.dueDate ?? null, p.notesFolder ?? null, p.folder ?? null,
-     p.repo ?? null, (p.keywords ?? [name.toLowerCase()]).join(", "), now],
+     p.repo ?? null, (p.keywords ?? [name.toLowerCase()]).join(", "), JSON.stringify(p.modules ?? normalizeModules(null)), now],
   );
   const [row] = await db.select<ProjectRow[]>("SELECT * FROM projects WHERE id = $1", [id]);
   return toProject(row);
@@ -68,10 +78,16 @@ export async function updateProject(id: string, p: ProjectInput): Promise<void> 
   const db = await getDb();
   await db.execute(
     `UPDATE projects SET name = $1, color = $2, icon = $3, status = $4, description = $5, due_date = $6,
-       notes_folder = $7, folder = $8, repo = $9, keywords = $10, updated_at = $11 WHERE id = $12`,
+       notes_folder = $7, folder = $8, repo = $9, keywords = $10, modules = $11, updated_at = $12 WHERE id = $13`,
     [p.name.trim().slice(0, 60), p.color, p.icon, p.status, p.description, p.dueDate, p.notesFolder, p.folder,
-     p.repo, p.keywords.join(", "), nowIso(), id],
+     p.repo, p.keywords.join(", "), JSON.stringify(p.modules), nowIso(), id],
   );
+}
+
+/** Save the modules only (goals, links, followed habits changed in the page). */
+export async function setProjectModules(id: string, modules: ProjectModule[]): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE projects SET modules = $1, updated_at = $2 WHERE id = $3", [JSON.stringify(modules), nowIso(), id]);
 }
 
 export async function setProjectStatus(id: string, status: ProjectStatus): Promise<void> {

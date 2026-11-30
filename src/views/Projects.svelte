@@ -23,6 +23,14 @@
   import { formatMinutes, minutesOf, type AgendaEvent } from "../lib/agenda/agenda";
   import { priorityOf, STATUSES } from "../lib/tasks/board";
   import { onEscape } from "../lib/overlay";
+  import CategoryIcon from "../components/CategoryIcon.svelte";
+  import { setProjectModules } from "../lib/db/projects";
+  import { listEntriesBetween, type RecentEntry } from "../lib/db/entries";
+  import { formatEntryData } from "../lib/format";
+  import {
+    goalMetrics, goalPct, goalStart, goalValue, hasModule, MODULE_TYPES, moduleTitle, PERIOD_LABELS,
+    type GoalPeriod, type ModuleType, type ProjectModule,
+  } from "../lib/projects/modules";
   import {
     nextMilestone, overdueCount, parseRepo, progressOf, projectTime, PROJECT_STATUSES, sortMilestones, statusLabel,
     type Project, type ProjectStatus,
@@ -47,8 +55,16 @@
   const timeOf = (p: Project) =>
     aw?.ok ? projectTime(aw.spans, p.keywords, (ms) => toLocalDate(new Date(ms))) : null;
 
+  // Habit entries for the goals shown on the cards.
+  let cardEntries = $state<RecentEntry[]>([]);
+
   async function reload() {
     tasks = await listProjectTasks();
+    const withGoals = app.projects.filter((p) => p.modules.some((m) => m.type === "goals" && m.goals?.length));
+    if (withGoals.length) {
+      const since = Math.min(...withGoals.map((p) => entriesSince(p).getTime()));
+      cardEntries = await listEntriesBetween(new Date(since).toISOString(), new Date().toISOString());
+    }
   }
 
   onMount(() => {
@@ -128,14 +144,88 @@
     say(`Dépôt ${p.repo} lié au projet.`, "ok");
   }
 
+  // Habit entries for goals and followed habits (since the project start, or this month / week if later).
+  let projEntries = $state<RecentEntry[]>([]);
+  function entriesSince(p: Project): Date {
+    const now = new Date();
+    const starts = [new Date(p.createdAt), goalStart("month", now, now), goalStart("week", now, now)];
+    return new Date(Math.min(...starts.map((d) => d.getTime())));
+  }
+
   async function loadDetail(p: Project) {
+    if (hasModule(p.modules, "goals") || hasModule(p.modules, "habits")) {
+      projEntries = await listEntriesBetween(entriesSince(p).toISOString(), new Date().toISOString());
+    }
     const [allNotes, evs] = await Promise.all([listNotes(), listProjectEvents(p.id, today())]);
     notes = p.notesFolder ? allNotes.filter((n) => n.folder === p.notesFolder) : [];
     events = evs;
     commits = null;
-    if (p.repo) {
+    if (p.repo && hasModule(p.modules, "github")) {
       fetchRepoCommits(p.repo).then((c) => (commits = c)).catch((e) => (commits = { error: String(e.message ?? e) }));
     }
+  }
+
+  // ------------------------------------------------------------ modules
+
+  /** Change one module's settings (goals, links, followed habits) and save. */
+  async function updateModule(p: Project, type: ModuleType, patch: Partial<ProjectModule>) {
+    const modules = p.modules.map((m) => (m.type === type ? { ...m, ...patch } : m));
+    await run(() => setProjectModules(p.id, modules));
+  }
+
+  const fmtNum = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+
+  let goalLabel = $state("");
+  let goalCat = $state("");
+  let goalField = $state("count");
+  let goalTarget = $state<number | string>("");
+  let goalPeriod = $state<GoalPeriod>("total");
+  $effect(() => { if (!goalCat && app.categories[0]) goalCat = app.categories[0].id; });
+  const goalCatMetrics = $derived.by(() => {
+    const c = app.categories.find((x) => x.id === goalCat);
+    return c ? goalMetrics(c) : [];
+  });
+  // The measure must exist for the chosen habit.
+  $effect(() => { if (!goalCatMetrics.some((x) => x.field === goalField)) goalField = "count"; });
+
+  async function addGoal(e: SubmitEvent, p: Project) {
+    e.preventDefault();
+    const target = Number(goalTarget);
+    if (!goalLabel.trim() || !(target > 0) || !goalCat) return;
+    const m = p.modules.find((x) => x.type === "goals");
+    const goal = { id: crypto.randomUUID(), label: goalLabel.trim(), categoryId: goalCat, field: goalField, target, period: goalPeriod };
+    goalLabel = "";
+    goalTarget = "";
+    await updateModule(p, "goals", { goals: [...(m?.goals ?? []), goal] });
+    if (projEntries.length === 0) projEntries = await listEntriesBetween(entriesSince(p).toISOString(), new Date().toISOString());
+  }
+
+  async function removeGoal(p: Project, id: string) {
+    const m = p.modules.find((x) => x.type === "goals");
+    await updateModule(p, "goals", { goals: (m?.goals ?? []).filter((g) => g.id !== id) });
+  }
+
+  let linkLabel = $state("");
+  let linkUrl = $state("");
+  async function addLink(e: SubmitEvent, p: Project, m: ProjectModule) {
+    e.preventDefault();
+    const url = linkUrl.trim();
+    if (!/^https?:\/\/\S+/i.test(url)) return;
+    const label = linkLabel.trim() || url.replace(/^https?:\/\/(www\.)?/i, "").slice(0, 60);
+    linkLabel = "";
+    linkUrl = "";
+    await updateModule(p, "links", { links: [...(m.links ?? []), { label, url }] });
+  }
+
+  let editingFolder = $state(false);
+  let folderInput = $state("");
+  async function saveFolder(e: SubmitEvent, p: Project) {
+    e.preventDefault();
+    const folder = folderInput.trim();
+    if (!folder) return;
+    editingFolder = false;
+    folderInput = "";
+    await run(() => updateProject(p.id, { ...p, folder }));
   }
 
   // Load the detail when another project opens (not on every data reload).
@@ -261,7 +351,10 @@
           {@const prog = progressOf(pt)}
           {@const late = overdueCount(pt, today())}
           {@const next = nextMilestone(milestonesOf(p.id))}
-          {@const time = timeOf(p)}
+          {@const time = hasModule(p.modules, "time") ? timeOf(p) : null}
+          {@const withTasks = hasModule(p.modules, "tasks")}
+          {@const goal = p.modules.find((m) => m.type === "goals")?.goals?.[0]}
+          {@const gpct = goal ? goalPct(goalValue(goal, cardEntries, goalStart(goal.period, new Date(), new Date(p.createdAt))), goal.target) : 0}
           <button class="card glass anim-rise" style:animation-delay="{i * 40}ms" onclick={() => (openId = p.id)}>
             <span class="head">
               <span class="pic" style:background={p.color}>{#if p.icon}<Icon name={p.icon} size={16} />{/if}</span>
@@ -269,9 +362,12 @@
               <span class="status s-{p.status}">{statusLabel(p.status)}</span>
             </span>
             {#if p.description}<span class="desc">{p.description}</span>{/if}
-            <span class="bar"><span style:width="{prog.pct}%" style:background={p.color}></span></span>
+            {#if withTasks || goal}
+              <span class="bar"><span style:width="{withTasks ? prog.pct : gpct}%" style:background={p.color}></span></span>
+            {/if}
             <span class="meta">
-              <span>{prog.done}/{prog.total} tâches · {prog.pct} %</span>
+              {#if withTasks}<span>{prog.done}/{prog.total} tâches · {prog.pct} %</span>{/if}
+              {#if goal}<span><Icon name="target" size={12} /> {goal.label} · {gpct} %</span>{/if}
               {#if late}<span class="late"><Icon name="alarm-clock" size={12} /> {late} en retard</span>{/if}
               {#if time && time.total > 0}<span><Icon name="activity" size={12} /> {formatSeconds(time.total)} / 7 j</span>{/if}
             </span>
@@ -301,176 +397,289 @@
       <Select label="Statut" value={open.status} onchange={(v) => run(() => setProjectStatus(open.id, v as ProjectStatus))}
         options={PROJECT_STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
       <span class="grow"></span>
-      {#if open.folder}
+      {#if hasModule(open.modules, "claude") && open.folder}
         <button onclick={() => openClaude(open)} title="Ouvrir Claude dans {open.folder}"><Icon name="square-terminal" size={15} /> Claude</button>
       {/if}
-      <button onclick={() => openKanban(open)} title="Kanban filtré sur ce projet"><Icon name="list-checks" size={15} /> Kanban</button>
-      <button onclick={() => (projectDialog = { project: open })}><Icon name="settings" size={15} /> Modifier</button>
+      {#if hasModule(open.modules, "tasks")}
+        <button onclick={() => openKanban(open)} title="Kanban filtré sur ce projet"><Icon name="list-checks" size={15} /> Kanban</button>
+      {/if}
+      <button onclick={() => (projectDialog = { project: open })} title="Nom, modules, couleur…"><Icon name="settings" size={15} /> Modifier</button>
     </div>
 
-    <div class="cols">
-      <div class="col">
-        <div class="panel glass">
-          <div class="ph">
-            <h3>Avancement</h3>
-            <span class="muted">{prog.done}/{prog.total} tâches{late ? ` · ${late} en retard` : ""}</span>
-          </div>
-          <div class="bar big"><span style:width="{prog.pct}%" style:background={open.color}></span></div>
-          {#if open.description}<p class="desc">{open.description}</p>{/if}
+    {#if open.modules.length === 0}
+      <div class="empty glass">
+        <Icon name="sparkles" size={26} />
+        <p>Ce projet n'a encore aucun module. Choisis ce qu'il contient : tâches, objectifs, habitudes, agenda, notes, liens…</p>
+        <button class="primary" onclick={() => (projectDialog = { project: open })}><Icon name="plus" size={15} /> Ajouter des modules</button>
+      </div>
+    {:else}
+      <div class="cols" class:single={open.modules.every((m) => MODULE_TYPES[m.type].side) || open.modules.every((m) => !MODULE_TYPES[m.type].side)}>
+        <div class="col">
+          {#if open.description || hasModule(open.modules, "tasks")}
+            <div class="panel glass">
+              {#if hasModule(open.modules, "tasks")}
+                <div class="ph">
+                  <h3>Avancement</h3>
+                  <span class="muted">{prog.done}/{prog.total} tâches{late ? ` · ${late} en retard` : ""}</span>
+                </div>
+                <div class="bar big"><span style:width="{prog.pct}%" style:background={open.color}></span></div>
+              {/if}
+              {#if open.description}<p class="desc">{open.description}</p>{/if}
+            </div>
+          {/if}
+          {#each open.modules.filter((m) => !MODULE_TYPES[m.type].side) as m (m.type)}{@render module(open, m)}{/each}
         </div>
+        <div class="col">
+          {#each open.modules.filter((m) => MODULE_TYPES[m.type].side) as m (m.type)}{@render module(open, m)}{/each}
+        </div>
+      </div>
+    {/if}
+  </section>
+{/if}
 
-        <div class="panel glass">
-          <div class="ph"><h3>Jalons</h3></div>
-          {#if detailMilestones.length === 0}<p class="muted small">Découpe le projet en étapes datées (ex. V1, rendu, mise en ligne).</p>{/if}
-          <ul class="ms">
-            {#each detailMilestones as m (m.id)}
-              {@const mp = progressOf(detailTasks.filter((t) => t.milestoneId === m.id))}
-              <li class:done={!!m.doneAt}>
-                <input type="checkbox" checked={!!m.doneAt} onchange={(e) => run(() => setMilestoneDone(m.id, e.currentTarget.checked))}
-                  aria-label="Jalon atteint" />
-                <span class="mt">{m.title}</span>
-                {#if mp.total}<span class="mini-bar"><span style:width="{mp.pct}%" style:background={open.color}></span></span>{/if}
-                {#if m.dueDate}<span class="when" class:late={!m.doneAt && m.dueDate < today()}>{formatDay(m.dueDate)}</span>{/if}
-                <button class="icon-btn add" onclick={() => (taskDialog = { task: null, milestoneId: m.id })} title="Tâche dans ce jalon" aria-label="Ajouter une tâche au jalon">
-                  <Icon name="plus" size={13} />
-                </button>
-                <button class="icon-btn del" onclick={() => run(() => deleteMilestone(m.id))} title="Supprimer le jalon" aria-label="Supprimer le jalon">
-                  <Icon name="x" size={13} />
-                </button>
+{#snippet module(p: Project, m: ProjectModule)}
+  <div class="panel glass" class:grow-panel={m.type === "tasks"}>
+    <div class="ph">
+      <h3><Icon name={MODULE_TYPES[m.type].icon} size={14} /> {moduleTitle(m)}</h3>
+      {#if m.type === "tasks"}
+        <button class="small-btn" onclick={() => (taskDialog = { task: null, milestoneId: null })}><Icon name="plus" size={13} /> Ajouter</button>
+      {:else if m.type === "agenda"}
+        <button class="small-btn" onclick={() => (eventDialog = true)}><Icon name="plus" size={13} /> Rendez-vous</button>
+      {:else if m.type === "time" && openTime}
+        <span class="accent">{formatSeconds(openTime.total)} <span class="muted small">/ 7 j</span></span>
+      {:else if m.type === "notes" && p.notesFolder}
+        <span class="muted small">dossier « {p.notesFolder} »</span>
+      {:else if m.type === "github" && p.repo && !editingRepo}
+        <span class="repo">
+          <button class="tt muted small" onclick={() => openUrl(`https://github.com/${p.repo}`)} title="Ouvrir sur GitHub">{p.repo}</button>
+          <button class="icon-btn" onclick={() => { editingRepo = true; repoInput = p.repo ?? ""; }} title="Changer de dépôt" aria-label="Changer de dépôt">
+            <Icon name="settings" size={13} />
+          </button>
+        </span>
+      {/if}
+    </div>
+
+    {#if m.type === "tasks"}
+      {#if detailTasks.length === 0}<p class="muted small">Rien pour l'instant. Ou depuis la barre : <code>/tache … +{p.slug}</code></p>{/if}
+      {#each STATUSES as s (s.id)}
+        {@const list = detailTasks.filter((t) => t.status === s.id)}
+        {#if list.length}
+          <p class="group">{s.label} <span class="muted">{list.length}</span></p>
+          <ul class="tasks">
+            {#each list as t (t.id)}
+              {@const ms = app.milestones.find((x) => x.id === t.milestoneId)}
+              <li class:done={t.status === "done"}>
+                <input type="checkbox" checked={t.status === "done"} onchange={(e) => run(() => setTaskDone(t.id, e.currentTarget.checked))} aria-label="Faite" />
+                <span class="pdot" style:background={priorityOf(t.priority).color}></span>
+                <button class="tt" onclick={() => (taskDialog = { task: t, milestoneId: null })}>{t.title}</button>
+                {#if ms}<span class="tag">{ms.title}</span>{/if}
+                {#if t.dueDate}<span class="when" class:late={t.status !== "done" && t.dueDate < today()}>{formatDay(t.dueDate)}</span>{/if}
               </li>
             {/each}
           </ul>
-          <form class="inline" onsubmit={addMs}>
-            <input bind:value={newMilestone} placeholder="Nouveau jalon…" aria-label="Nouveau jalon" />
-            <input type="date" bind:value={newMilestoneDate} aria-label="Date du jalon" />
-            <button type="submit" disabled={!newMilestone.trim()}><Icon name="plus" size={14} /></button>
-          </form>
-        </div>
+        {/if}
+      {/each}
 
-        <div class="panel glass grow-panel">
-          <div class="ph">
-            <h3>Tâches</h3>
-            <button class="small-btn" onclick={() => (taskDialog = { task: null, milestoneId: null })}><Icon name="plus" size={13} /> Tâche</button>
-          </div>
-          {#if detailTasks.length === 0}<p class="muted small">Aucune tâche. Ou depuis la barre : <code>/tache … +{open.slug}</code></p>{/if}
-          {#each STATUSES as s (s.id)}
-            {@const list = detailTasks.filter((t) => t.status === s.id)}
-            {#if list.length}
-              <p class="group">{s.label} <span class="muted">{list.length}</span></p>
-              <ul class="tasks">
-                {#each list as t (t.id)}
-                  {@const ms = app.milestones.find((m) => m.id === t.milestoneId)}
-                  <li class:done={t.status === "done"}>
-                    <input type="checkbox" checked={t.status === "done"} onchange={(e) => run(() => setTaskDone(t.id, e.currentTarget.checked))} aria-label="Faite" />
-                    <span class="pdot" style:background={priorityOf(t.priority).color}></span>
-                    <button class="tt" onclick={() => (taskDialog = { task: t, milestoneId: null })}>{t.title}</button>
-                    {#if ms}<span class="tag">{ms.title}</span>{/if}
-                    {#if t.dueDate}<span class="when" class:late={t.status !== "done" && t.dueDate < today()}>{formatDay(t.dueDate)}</span>{/if}
-                  </li>
-                {/each}
-              </ul>
+    {:else if m.type === "milestones"}
+      {#if detailMilestones.length === 0}<p class="muted small">Découpe le projet en étapes datées.</p>{/if}
+      <ul class="ms">
+        {#each detailMilestones as ms (ms.id)}
+          {@const mp = progressOf(detailTasks.filter((t) => t.milestoneId === ms.id))}
+          <li class:done={!!ms.doneAt}>
+            <input type="checkbox" checked={!!ms.doneAt} onchange={(e) => run(() => setMilestoneDone(ms.id, e.currentTarget.checked))} aria-label="Étape atteinte" />
+            <span class="mt">{ms.title}</span>
+            {#if mp.total}<span class="mini-bar"><span style:width="{mp.pct}%" style:background={p.color}></span></span>{/if}
+            {#if ms.dueDate}<span class="when" class:late={!ms.doneAt && ms.dueDate < today()}>{formatDay(ms.dueDate)}</span>{/if}
+            {#if hasModule(p.modules, "tasks")}
+              <button class="icon-btn add" onclick={() => (taskDialog = { task: null, milestoneId: ms.id })} title="Tâche dans cette étape" aria-label="Ajouter une tâche à l'étape">
+                <Icon name="plus" size={13} />
+              </button>
             {/if}
+            <button class="icon-btn del" onclick={() => run(() => deleteMilestone(ms.id))} title="Supprimer" aria-label="Supprimer l'étape">
+              <Icon name="x" size={13} />
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <form class="inline" onsubmit={addMs}>
+        <input bind:value={newMilestone} placeholder="Nouvelle étape…" aria-label="Nouvelle étape" />
+        <input type="date" bind:value={newMilestoneDate} aria-label="Date de l'étape" />
+        <button type="submit" disabled={!newMilestone.trim()}><Icon name="plus" size={14} /></button>
+      </form>
+
+    {:else if m.type === "goals"}
+      {#if !(m.goals ?? []).length}<p class="muted small">Un objectif chiffré se remplit tout seul avec tes saisies (ex. 100 km avec /sport).</p>{/if}
+      <ul class="goals">
+        {#each m.goals ?? [] as g (g.id)}
+          {@const cat = app.categories.find((c) => c.id === g.categoryId)}
+          {@const unit = cat ? (goalMetrics(cat).find((x) => x.field === g.field)?.unit ?? "") : ""}
+          {@const value = goalValue(g, projEntries, goalStart(g.period, new Date(), new Date(p.createdAt)))}
+          {@const pct = goalPct(value, g.target)}
+          <li>
+            <div class="gline">
+              <span class="gname">{#if pct >= 100}<Icon name="trophy" size={14} />{/if} {g.label}</span>
+              <span class="gval"><strong>{fmtNum(value)}</strong> / {fmtNum(g.target)} {unit}</span>
+              <button class="icon-btn del" onclick={() => removeGoal(p, g.id)} title="Supprimer l'objectif" aria-label="Supprimer l'objectif"><Icon name="x" size={13} /></button>
+            </div>
+            <span class="bar"><span style:width="{pct}%" style:background={pct >= 100 ? "var(--ok)" : p.color}></span></span>
+            <span class="muted small">{cat?.name ?? "habitude supprimée"} · {PERIOD_LABELS[g.period]} · {pct} %</span>
+          </li>
+        {/each}
+      </ul>
+      {#if app.categories.length}
+        <form class="goal-form" onsubmit={(e) => addGoal(e, p)}>
+          <input bind:value={goalLabel} placeholder="Objectif (ex. Courir 100 km)" aria-label="Nom de l'objectif" />
+          <div class="gf-row">
+            <Select label="Habitude" bind:value={goalCat} options={app.categories.map((c) => ({ value: c.id, label: c.name, color: c.color ?? undefined }))} />
+            <Select label="Mesure" bind:value={goalField} options={goalCatMetrics.map((x) => ({ value: x.field, label: x.label }))} />
+          </div>
+          <div class="gf-row">
+            <input type="number" min="0" step="any" bind:value={goalTarget} placeholder="Cible" aria-label="Cible" />
+            <span class="muted small">{goalCatMetrics.find((x) => x.field === goalField)?.unit ?? ""}</span>
+            <Select label="Période" bind:value={goalPeriod} options={[
+              { value: "total", label: "Depuis le début" }, { value: "week", label: "Par semaine" }, { value: "month", label: "Par mois" },
+            ]} />
+            <button type="submit" disabled={!goalLabel.trim() || !(Number(goalTarget) > 0) || !goalCat}><Icon name="plus" size={14} /></button>
+          </div>
+        </form>
+      {:else}
+        <p class="muted small">Crée d'abord une habitude (ex. /cat sport) pour la suivre ici.</p>
+      {/if}
+
+    {:else if m.type === "habits"}
+      {@const weekStart = goalStart("week", new Date(), new Date(p.createdAt))}
+      {#if !(m.categoryIds ?? []).length}<p class="muted small">Choisis les habitudes liées à ce projet.</p>{/if}
+      <ul class="habits">
+        {#each m.categoryIds ?? [] as cid (cid)}
+          {@const cat = app.categories.find((c) => c.id === cid)}
+          {#if cat}
+            {@const streak = app.streaks.find((s) => s.categoryId === cid)}
+            {@const mine = projEntries.filter((e) => e.categoryId === cid)}
+            {@const week = mine.filter((e) => Date.parse(e.occurredAt) >= weekStart.getTime()).length}
+            {@const last = mine[mine.length - 1]}
+            <li>
+              <CategoryIcon icon={cat.icon} color={cat.color} />
+              <span class="hname">{cat.name}</span>
+              <span class="muted small">{week} cette semaine{streak ? ` · ${streak.current} j d'affilée` : ""}</span>
+              {#if last}<span class="hlast">{formatEntryData(cat, last.data)}</span>{/if}
+              <button class="icon-btn del" onclick={() => updateModule(p, "habits", { categoryIds: (m.categoryIds ?? []).filter((x) => x !== cid) })}
+                title="Ne plus suivre" aria-label="Ne plus suivre {cat.name}"><Icon name="x" size={13} /></button>
+            </li>
+          {/if}
+        {/each}
+      </ul>
+      {@const others = app.categories.filter((c) => !(m.categoryIds ?? []).includes(c.id))}
+      {#if others.length}
+        <div class="inline">
+          <Select label="Suivre une habitude" mode="action" placeholder="+ Suivre une habitude…"
+            onchange={(v) => updateModule(p, "habits", { categoryIds: [...(m.categoryIds ?? []), v] })}
+            options={others.map((c) => ({ value: c.id, label: c.name, color: c.color ?? undefined }))} />
+        </div>
+      {/if}
+
+    {:else if m.type === "agenda"}
+      {#if events.length === 0 && dueTasks.length === 0}<p class="muted small">Rien de prévu. <code>/rdv … +{p.slug}</code></p>{/if}
+      <ul class="agenda">
+        {#each events as e (e.id)}
+          <li><Icon name={e.kind === "memo" ? "pin" : "calendar"} size={13} /><span class="tt-s">{e.title}</span><span class="when">{eventWhen(e)}</span></li>
+        {/each}
+        {#each dueTasks as t (t.id)}
+          <li><Icon name="alarm-clock" size={13} /><span class="tt-s">{t.title}</span>
+            <span class="when" class:late={t.dueDate! < today()}>{formatDay(t.dueDate!)}</span></li>
+        {/each}
+      </ul>
+
+    {:else if m.type === "notes"}
+      <ul class="notes">
+        {#each notes as n (n.id)}
+          <li><button class="tt" onclick={() => openNote(n.id)}><Icon name="file-text" size={13} /> {n.title}</button></li>
+        {/each}
+      </ul>
+      <form class="inline" onsubmit={addNote}>
+        <input bind:value={newNote} placeholder="Nouvelle note (titre)…" aria-label="Nouvelle note" />
+        <button type="submit" disabled={!newNote.trim()}><Icon name="plus" size={14} /></button>
+      </form>
+
+    {:else if m.type === "time"}
+      {#if aw === null}
+        <p class="muted small">Chargement…</p>
+      {:else if !aw.ok}
+        <p class="muted small">ActivityWatch indisponible.</p>
+      {:else if p.keywords.length === 0}
+        <p class="muted small">Ajoute des mots-clés (Modifier) pour compter le temps passé.</p>
+      {:else}
+        <div class="days">
+          {#each days as d (d)}
+            {@const sec = openTime?.byDay[d] ?? 0}
+            <div class="day" title="{formatDay(d)} : {formatSeconds(sec)}">
+              <span class="dbar"><span style:height="{(sec / maxDay) * 100}%" style:background={p.color}></span></span>
+              <span class="dl">{DAY_LETTERS[new Date(`${d}T12:00:00`).getDay()]}</span>
+            </div>
           {/each}
         </div>
-      </div>
+        <p class="muted small">Mots-clés : {p.keywords.join(", ")}</p>
+      {/if}
 
-      <div class="col">
-        <div class="panel glass">
-          <div class="ph"><h3>Temps passé · 7 jours</h3>{#if openTime}<span class="accent">{formatSeconds(openTime.total)}</span>{/if}</div>
-          {#if aw === null}
-            <p class="muted small">Chargement…</p>
-          {:else if !aw.ok}
-            <p class="muted small">ActivityWatch indisponible.</p>
-          {:else if open.keywords.length === 0}
-            <p class="muted small">Ajoute des mots-clés au projet (Modifier) pour compter son temps.</p>
-          {:else}
-            <div class="days">
-              {#each days as d (d)}
-                {@const sec = openTime?.byDay[d] ?? 0}
-                <div class="day" title="{formatDay(d)} : {formatSeconds(sec)}">
-                  <span class="dbar"><span style:height="{(sec / maxDay) * 100}%" style:background={open.color}></span></span>
-                  <span class="dl">{DAY_LETTERS[new Date(`${d}T12:00:00`).getDay()]}</span>
-                </div>
-              {/each}
-            </div>
-            <p class="muted small">Mots-clés : {open.keywords.join(", ")}</p>
-          {/if}
-        </div>
+    {:else if m.type === "github"}
+      {#if !p.repo || editingRepo}
+        <form class="inline" onsubmit={linkRepo}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <input bind:value={repoInput} placeholder="owner/nom ou lien github.com" aria-label="Dépôt GitHub" spellcheck="false" autofocus={editingRepo} />
+          <button type="submit" disabled={!repoParsed}>Lier</button>
+          {#if editingRepo}<button type="button" onclick={() => (editingRepo = false)}>Annuler</button>{/if}
+        </form>
+        {#if repoInput.trim() && !repoParsed}<p class="err small">Format : owner/nom, ou le lien de la page GitHub du dépôt.</p>{/if}
+        {#if !p.repo}<p class="muted small">Ex. h8dev-app/lifeos. Les derniers commits s'afficheront ici.</p>{/if}
+      {:else if commits === null}
+        <p class="muted small">Chargement…</p>
+      {:else if "error" in commits}
+        <p class="err small">{commits.error}</p>
+      {:else if commits.length === 0}
+        <p class="muted small">Aucun commit.</p>
+      {:else}
+        <ul class="commits">
+          {#each commits as c (c.sha)}
+            <li>
+              <button class="tt" onclick={() => openUrl(c.url)} title="Ouvrir sur GitHub"><code>{c.sha}</code> <span class="tt-s">{c.message}</span></button>
+              <span class="when">{c.date ? formatDay(c.date.slice(0, 10)) : ""}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
 
-        <div class="panel glass">
-          <div class="ph">
-            <h3>Agenda</h3>
-            <button class="small-btn" onclick={() => (eventDialog = true)}><Icon name="plus" size={13} /> Rendez-vous</button>
-          </div>
-          {#if events.length === 0 && dueTasks.length === 0}<p class="muted small">Rien de prévu. <code>/rdv … +{open.slug}</code></p>{/if}
-          <ul class="agenda">
-            {#each events as e (e.id)}
-              <li><Icon name={e.kind === "memo" ? "pin" : "calendar"} size={13} /><span class="tt-s">{e.title}</span><span class="when">{eventWhen(e)}</span></li>
-            {/each}
-            {#each dueTasks as t (t.id)}
-              <li><Icon name="alarm-clock" size={13} /><span class="tt-s">{t.title}</span>
-                <span class="when" class:late={t.dueDate! < today()}>{formatDay(t.dueDate!)}</span></li>
-            {/each}
-          </ul>
-        </div>
+    {:else if m.type === "links"}
+      <ul class="links">
+        {#each m.links ?? [] as l, i (l.url + i)}
+          <li>
+            <button class="tt" onclick={() => openUrl(l.url)} title={l.url}><Icon name="external-link" size={13} /> {l.label}</button>
+            <button class="icon-btn del" onclick={() => updateModule(p, "links", { links: (m.links ?? []).filter((_, j) => j !== i) })}
+              title="Retirer" aria-label="Retirer le lien {l.label}"><Icon name="x" size={13} /></button>
+          </li>
+        {/each}
+      </ul>
+      <form class="inline" onsubmit={(e) => addLink(e, p, m)}>
+        <input bind:value={linkLabel} placeholder="Nom (optionnel)" aria-label="Nom du lien" />
+        <input bind:value={linkUrl} placeholder="https://…" aria-label="Adresse du lien" spellcheck="false" />
+        <button type="submit" disabled={!/^https?:\/\/\S+/i.test(linkUrl.trim())}><Icon name="plus" size={14} /></button>
+      </form>
 
-        <div class="panel glass">
-          <div class="ph"><h3>Notes</h3>{#if open.notesFolder}<span class="muted small">dossier « {open.notesFolder} »</span>{/if}</div>
-          <ul class="notes">
-            {#each notes as n (n.id)}
-              <li><button class="tt" onclick={() => openNote(n.id)}><Icon name="file-text" size={13} /> {n.title}</button></li>
-            {/each}
-          </ul>
-          <form class="inline" onsubmit={addNote}>
-            <input bind:value={newNote} placeholder="Nouvelle note (titre)…" aria-label="Nouvelle note" />
-            <button type="submit" disabled={!newNote.trim()}><Icon name="plus" size={14} /></button>
-          </form>
+    {:else if m.type === "claude"}
+      {#if p.folder && !editingFolder}
+        <div class="folder">
+          <code class="tt-s">{p.folder}</code>
+          <button class="icon-btn" onclick={() => { editingFolder = true; folderInput = p.folder ?? ""; }} title="Changer de dossier" aria-label="Changer de dossier"><Icon name="settings" size={13} /></button>
         </div>
-
-        <div class="panel glass">
-          <div class="ph">
-            <h3>GitHub</h3>
-            {#if open.repo && !editingRepo}
-              <span class="repo">
-                <button class="tt muted small" onclick={() => openUrl(`https://github.com/${open.repo}`)} title="Ouvrir sur GitHub">{open.repo}</button>
-                <button class="icon-btn" onclick={() => { editingRepo = true; repoInput = open.repo ?? ""; }} title="Changer de dépôt" aria-label="Changer de dépôt">
-                  <Icon name="settings" size={13} />
-                </button>
-              </span>
-            {/if}
-          </div>
-          {#if !open.repo || editingRepo}
-            <form class="inline" onsubmit={linkRepo}>
-              <!-- svelte-ignore a11y_autofocus -->
-              <input bind:value={repoInput} placeholder="owner/nom ou lien github.com" aria-label="Dépôt GitHub" spellcheck="false" autofocus={editingRepo} />
-              <button type="submit" disabled={!repoParsed}>Lier</button>
-              {#if editingRepo}<button type="button" onclick={() => (editingRepo = false)}>Annuler</button>{/if}
-            </form>
-            {#if repoInput.trim() && !repoParsed}<p class="err small">Format : owner/nom, ou le lien de la page GitHub du dépôt.</p>{/if}
-            {#if !open.repo}<p class="muted small">Ex. h8dev-app/lifeos. Les derniers commits s'afficheront ici.</p>{/if}
-          {:else if commits === null}
-            <p class="muted small">Chargement…</p>
-          {:else if "error" in commits}
-            <p class="err small">{commits.error}</p>
-          {:else if commits.length === 0}
-            <p class="muted small">Aucun commit.</p>
-          {:else}
-            <ul class="commits">
-              {#each commits as c (c.sha)}
-                <li>
-                  <button class="tt" onclick={() => openUrl(c.url)} title="Ouvrir sur GitHub">
-                    <code>{c.sha}</code> <span class="tt-s">{c.message}</span>
-                  </button>
-                  <span class="when">{c.date ? formatDay(c.date.slice(0, 10)) : ""}</span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        </div>
-      </div>
-    </div>
-  </section>
-{/if}
+        <button class="small-btn wide" onclick={() => openClaude(p)}><Icon name="square-terminal" size={14} /> Ouvrir Claude dans ce dossier</button>
+      {:else}
+        <form class="inline" onsubmit={(e) => saveFolder(e, p)}>
+          <input bind:value={folderInput} placeholder="~/projets/mon-projet" aria-label="Dossier du projet" spellcheck="false" />
+          <button type="submit" disabled={!folderInput.trim()}>Lier</button>
+          {#if editingFolder}<button type="button" onclick={() => (editingFolder = false)}>Annuler</button>{/if}
+        </form>
+      {/if}
+    {/if}
+  </div>
+{/snippet}
 
 {#if projectDialog}
   <ProjectDialog project={projectDialog.project} onsave={saveProject}
@@ -547,7 +756,36 @@
   .panel { padding: 14px 16px; border-radius: var(--radius); }
   .grow-panel { flex: 1; }
   .ph { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 8px; }
-  h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  h3 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  h3 :global(svg) { color: var(--text-muted); }
+  .cols.single { grid-template-columns: 1fr; max-width: 900px; width: 100%; margin: 0 auto; }
+  .goals { gap: 12px; }
+  .goals li { flex-direction: column; align-items: stretch; gap: 5px; }
+  .gline { display: flex; align-items: center; gap: 8px; }
+  .gname { flex: 1; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .gname :global(svg) { color: var(--warn); }
+  .gval { font-variant-numeric: tabular-nums; color: var(--text-muted); font-size: 13px; }
+  .gval strong { color: var(--text); font-size: 15px; }
+  .goals .icon-btn { opacity: 0; padding: 3px; }
+  .goals li:hover .icon-btn, .habits li:hover .icon-btn, .links li:hover .icon-btn { opacity: 1; }
+  .goal-form { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .goal-form > input, .gf-row input {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+    color: var(--text); font: inherit; font-size: 13px; outline: none; min-width: 0;
+  }
+  .goal-form input:focus { border-color: var(--accent); }
+  .gf-row { display: flex; align-items: center; gap: 6px; }
+  .gf-row input[type="number"] { width: 90px; }
+  .gf-row :global(.select) { flex: 1; min-width: 0; }
+  .gf-row button { padding: 6px 9px; }
+  .habits li { padding: 6px 8px; border-radius: 8px; background: var(--surface); flex-wrap: wrap; }
+  .hname { font-weight: 600; }
+  .hlast { flex-basis: 100%; padding-left: 26px; font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .habits .icon-btn, .links .icon-btn { opacity: 0; padding: 3px; margin-left: auto; }
+  .links li { padding: 4px 2px; }
+  .folder { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .folder code { color: var(--text); }
+  .wide { width: 100%; justify-content: center; }
   .small-btn { padding: 3px 10px; font-size: 13px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   li { display: flex; align-items: center; gap: 8px; min-width: 0; }

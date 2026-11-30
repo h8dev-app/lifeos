@@ -59,6 +59,9 @@ import Car from "@lucide/svelte/icons/car";
 import Tag from "@lucide/svelte/icons/tag";
 import Search from "@lucide/svelte/icons/search";
 import KeyRound from "@lucide/svelte/icons/key-round";
+import Trophy from "@lucide/svelte/icons/trophy";
+import Link from "@lucide/svelte/icons/link";
+import Target from "@lucide/svelte/icons/target";
 import Flag from "@lucide/svelte/icons/flag";
 import GripHorizontal from "@lucide/svelte/icons/grip-horizontal";
 import Maximize2 from "@lucide/svelte/icons/maximize-2";
@@ -124,6 +127,9 @@ export const ICONS: Record<IconName, Component<any>> = {
   "tag": Tag,
   "search": Search,
   "key-round": KeyRound,
+  "trophy": Trophy,
+  "link": Link,
+  "target": Target,
   "flag": Flag,
   "grip-horizontal": GripHorizontal,
   "maximize-2": Maximize2,

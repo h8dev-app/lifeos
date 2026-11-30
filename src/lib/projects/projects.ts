@@ -4,6 +4,7 @@
  */
 import { slugify } from "../parsing/slash";
 import type { IconName } from "../ui/iconNames";
+import type { ProjectModule } from "./modules";
 
 export type ProjectStatus = "idea" | "active" | "paused" | "done";
 
@@ -29,6 +30,9 @@ export interface Project {
   folder: string | null; // local folder, for the Claude panel
   repo: string | null; // GitHub owner/name
   keywords: string[]; // matched in ActivityWatch titles / apps
+  /** Sections of the project page, in order (see modules.ts). */
+  modules: ProjectModule[];
+  createdAt: string; // ISO
 }
 
 export interface Milestone {

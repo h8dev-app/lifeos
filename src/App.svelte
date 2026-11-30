@@ -28,6 +28,7 @@
   } from "./lib/app.svelte";
   import { createProject } from "./lib/db/projects";
   import { findProject, type Project } from "./lib/projects/projects";
+  import { templateModules } from "./lib/projects/modules";
   import { listen } from "@tauri-apps/api/event";
   import { closeOverlay, consumeEscape, onOverlayShown, setupOverlayAnimation } from "./lib/overlay";
   import { trackGlassPointer } from "./lib/ui/glass";
@@ -167,7 +168,8 @@
     const dueDate = dateWord ? parseDateWord(dateWord.slice(1)) : null;
     if (dateWord && !dueDate) { say(`Date « ${dateWord} » non comprise (ex. @31/12).`, "error"); return false; }
     const notesFolder = await createFolder(name).catch(() => null);
-    const p = await createProject({ name, dueDate, notesFolder });
+    // Quick creation: the general-purpose modules; "Modifier" changes them.
+    const p = await createProject({ name, dueDate, notesFolder, modules: templateModules("perso") });
     await Promise.all([reloadProjects(), reloadNoteFolders()]);
     app.openProjectId = p.id;
     app.view = "projects";
