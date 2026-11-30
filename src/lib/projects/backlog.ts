@@ -20,9 +20,6 @@ export const STORY_PRIORITIES: { id: StoryPriority; label: string; short: string
 
 export const storyPriority = (p: number) => STORY_PRIORITIES.find((x) => x.id === p) ?? STORY_PRIORITIES[1];
 
-/** Fibonacci-like story points. */
-export const STORY_POINTS = [1, 2, 3, 5, 8, 13, 21];
-
 export const STORY_STATUSES: { id: StoryStatus; label: string }[] = [
   { id: "todo", label: "À faire" },
   { id: "doing", label: "En cours" },
@@ -40,7 +37,10 @@ export interface Story {
   /** Acceptance criteria, one per line. */
   criteria: string | null;
   priority: StoryPriority;
-  points: number | null;
+  /** Estimated work, in hours (see schedule.ts); null = not estimated. */
+  estimateHours: number | null;
+  /** Own start date (YYYY-MM-DD); null = planned after the previous story. */
+  startDate: string | null;
   status: StoryStatus;
   /** Manual rank among stories of the same priority (lower = first). */
   position: number;
@@ -99,9 +99,12 @@ export function wouldCreateCycle(all: Story[], storyId: string, dependencyId: st
 /** Stories that depend on `id` (to warn before deleting it). */
 export const dependents = (all: Story[], id: string) => all.filter((s) => s.dependsOn.includes(id));
 
-export function backlogTotals(all: Story[]): { open: number; done: number; pointsLeft: number; pointsDone: number } {
-  const pts = (l: Story[]) => l.reduce((n, s) => n + (s.points ?? 0), 0);
+export function backlogTotals(all: Story[]): { open: number; done: number; hoursLeft: number; hoursDone: number; unestimated: number } {
+  const hours = (l: Story[]) => l.reduce((n, s) => n + (s.estimateHours ?? 0), 0);
   const done = all.filter((s) => s.status === "done");
   const open = all.filter((s) => s.status !== "done");
-  return { open: open.length, done: done.length, pointsLeft: pts(open), pointsDone: pts(done) };
+  return {
+    open: open.length, done: done.length, hoursLeft: hours(open), hoursDone: hours(done),
+    unestimated: open.filter((s) => !s.estimateHours).length,
+  };
 }

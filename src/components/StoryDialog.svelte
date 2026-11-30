@@ -3,9 +3,10 @@
   import Icon from "./Icon.svelte";
   import Select from "./Select.svelte";
   import { portal } from "../lib/ui/portal";
+  import { ESTIMATES, formatHours } from "../lib/projects/schedule";
   import type { StoryInput } from "../lib/db/stories";
   import {
-    dependents, STORY_POINTS, STORY_PRIORITIES, STORY_STATUSES, wouldCreateCycle,
+    dependents, STORY_PRIORITIES, STORY_STATUSES, wouldCreateCycle,
     type Story, type StoryPriority, type StoryStatus,
   } from "../lib/projects/backlog";
 
@@ -27,11 +28,14 @@
   let text = $state(src?.story ?? "");
   let criteria = $state(src?.criteria ?? "");
   let priority = $state<StoryPriority>(src?.priority ?? 2);
-  let points = $state<number | null>(src?.points ?? null);
+  let estimate = $state<number | null>(src?.estimateHours ?? null);
+  let startDate = $state(src?.startDate ?? "");
+  // Any number of hours, when no preset fits.
+  let custom = $state(src?.estimateHours && !ESTIMATES.some((e) => e.hours === src.estimateHours) ? String(src.estimateHours) : "");
   let status = $state<StoryStatus>(src?.status ?? "todo");
   let deps = $state<string[]>(src ? [...src.dependsOn] : []);
   let confirmDelete = $state(false);
-  let input: HTMLInputElement;
+  let input: HTMLTextAreaElement;
 
   onMount(() => input.focus());
 
@@ -50,7 +54,9 @@
     if (!valid) return;
     onsave({
       title: title.trim(), story: text.trim() || null, criteria: criteria.trim() || null,
-      priority, points, status, dependsOn: deps,
+      priority, status, dependsOn: deps,
+      estimateHours: custom.trim() ? Math.max(0.25, Number(custom.replace(",", "."))) || null : estimate,
+      startDate: startDate || null,
     });
   }
 
@@ -66,7 +72,8 @@
     <form onsubmit={submit}>
       <h2 id="sd-title">{src ? `User story #${src.number}` : "Nouvelle user story"}</h2>
 
-      <input class="name" bind:this={input} bind:value={title} placeholder="Titre court (ex. Connexion par e-mail)" aria-label="Titre" autocomplete="off" />
+      <textarea class="name" bind:this={input} bind:value={title} rows="2" aria-label="Titre"
+        placeholder="Titre (ex. Connexion par e-mail, ou la story complète)"></textarea>
       <textarea bind:value={text} rows="2" aria-label="Récit"
         placeholder="En tant qu'utilisateur, je veux me connecter avec mon e-mail, afin de retrouver mes données."></textarea>
 
@@ -80,15 +87,22 @@
         {/each}
       </div>
 
+      <span class="label">Temps de travail estimé <small>(une journée = 7 h)</small></span>
+      <div class="seg pts" role="radiogroup" aria-label="Temps estimé">
+        {#each ESTIMATES as e (e.hours)}
+          <button type="button" role="radio" aria-checked={!custom && estimate === e.hours} class:on={!custom && estimate === e.hours}
+            title={e.label} onclick={() => { custom = ""; estimate = estimate === e.hours ? null : e.hours; }}>{e.short}</button>
+        {/each}
+      </div>
       <div class="row">
-        <div class="field">
-          <span class="label">Estimation (points)</span>
-          <div class="seg pts" role="radiogroup" aria-label="Points">
-            {#each STORY_POINTS as n (n)}
-              <button type="button" role="radio" aria-checked={points === n} class:on={points === n} onclick={() => (points = points === n ? null : n)}>{n}</button>
-            {/each}
-          </div>
-        </div>
+        <label class="field">
+          <span class="label">Ou en heures</span>
+          <input type="text" inputmode="decimal" bind:value={custom} placeholder={estimate ? formatHours(estimate) : "ex. 10"} />
+        </label>
+        <label class="field">
+          <span class="label">Commencer le <small>(sinon : après la précédente)</small></span>
+          <input type="date" bind:value={startDate} />
+        </label>
         <div class="field narrow">
           <span class="label">Statut</span>
           <Select label="Statut" value={status} onchange={(v) => (status = v as StoryStatus)}

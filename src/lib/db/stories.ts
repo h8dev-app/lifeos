@@ -10,7 +10,8 @@ interface StoryRow {
   story: string | null;
   criteria: string | null;
   priority: number;
-  points: number | null;
+  estimate_hours: number | null;
+  start_date: string | null;
   status: StoryStatus;
   position: number;
 }
@@ -19,7 +20,7 @@ export async function listStories(projectId: string): Promise<Story[]> {
   const db = await getDb();
   const [rows, deps] = await Promise.all([
     db.select<StoryRow[]>(
-      `SELECT id, project_id, number, title, story, criteria, priority, points, status, position
+      `SELECT id, project_id, number, title, story, criteria, priority, estimate_hours, start_date, status, position
        FROM user_stories WHERE project_id = $1 AND deleted_at IS NULL ORDER BY number`,
       [projectId],
     ),
@@ -33,12 +34,15 @@ export async function listStories(projectId: string): Promise<Story[]> {
   ]);
   return rows.map((r) => ({
     id: r.id, projectId: r.project_id, number: r.number, title: r.title, story: r.story, criteria: r.criteria,
-    priority: (r.priority as StoryPriority) ?? 2, points: r.points, status: r.status, position: r.position,
+    priority: (r.priority as StoryPriority) ?? 2, estimateHours: r.estimate_hours, startDate: r.start_date,
+    status: r.status, position: r.position,
     dependsOn: deps.filter((d) => d.story_id === r.id).map((d) => d.depends_on_id),
   }));
 }
 
-export type StoryInput = Pick<Story, "title" | "story" | "criteria" | "priority" | "points" | "status" | "dependsOn">;
+export type StoryInput = Pick<
+  Story, "title" | "story" | "criteria" | "priority" | "estimateHours" | "startDate" | "status" | "dependsOn"
+>;
 
 async function setDeps(id: string, dependsOn: string[]): Promise<void> {
   const db = await getDb();
@@ -53,11 +57,11 @@ export async function addStory(projectId: string, s: StoryInput): Promise<string
   const id = newId();
   const now = nowIso();
   await db.execute(
-    `INSERT INTO user_stories (id, project_id, number, title, story, criteria, priority, points, status, position, done_at,
-       created_at, updated_at)
-     VALUES ($1, $2, (SELECT COALESCE(MAX(number), 0) + 1 FROM user_stories WHERE project_id = $2), $3, $4, $5, $6, $7, $8,
-       (SELECT COALESCE(MAX(position), 0) + 1 FROM user_stories WHERE project_id = $2), $9, $10, $10)`,
-    [id, projectId, s.title.trim().slice(0, 160), s.story, s.criteria, s.priority, s.points, s.status,
+    `INSERT INTO user_stories (id, project_id, number, title, story, criteria, priority, estimate_hours, start_date, status,
+       position, done_at, created_at, updated_at)
+     VALUES ($1, $2, (SELECT COALESCE(MAX(number), 0) + 1 FROM user_stories WHERE project_id = $2), $3, $4, $5, $6, $7, $8, $9,
+       (SELECT COALESCE(MAX(position), 0) + 1 FROM user_stories WHERE project_id = $2), $10, $11, $11)`,
+    [id, projectId, s.title.trim().slice(0, 500), s.story, s.criteria, s.priority, s.estimateHours, s.startDate, s.status,
      s.status === "done" ? now : null, now],
   );
   await setDeps(id, s.dependsOn);
@@ -68,9 +72,9 @@ export async function updateStory(id: string, s: StoryInput): Promise<void> {
   const db = await getDb();
   const now = nowIso();
   await db.execute(
-    `UPDATE user_stories SET title = $1, story = $2, criteria = $3, priority = $4, points = $5, status = $6,
-       done_at = CASE WHEN $6 = 'done' THEN COALESCE(done_at, $7) ELSE NULL END, updated_at = $7 WHERE id = $8`,
-    [s.title.trim().slice(0, 160), s.story, s.criteria, s.priority, s.points, s.status, now, id],
+    `UPDATE user_stories SET title = $1, story = $2, criteria = $3, priority = $4, estimate_hours = $5, start_date = $6,
+       status = $7, done_at = CASE WHEN $7 = 'done' THEN COALESCE(done_at, $8) ELSE NULL END, updated_at = $8 WHERE id = $9`,
+    [s.title.trim().slice(0, 500), s.story, s.criteria, s.priority, s.estimateHours, s.startDate, s.status, now, id],
   );
   await setDeps(id, s.dependsOn);
 }
@@ -99,4 +103,16 @@ export async function deleteStory(id: string): Promise<void> {
   const now = nowIso();
   await db.execute("UPDATE user_stories SET deleted_at = $1, updated_at = $1 WHERE id = $2", [now, id]);
   await db.execute("DELETE FROM story_deps WHERE story_id = $1 OR depends_on_id = $1", [id]);
+}
+
+/** Estimate only (inline edit in the table). */
+export async function setStoryEstimate(id: string, hours: number | null): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE user_stories SET estimate_hours = $1, updated_at = $2 WHERE id = $3", [hours, nowIso(), id]);
+}
+
+/** Priority only (inline edit in the table). */
+export async function setStoryPriority(id: string, priority: StoryPriority): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE user_stories SET priority = $1, updated_at = $2 WHERE id = $3", [priority, nowIso(), id]);
 }

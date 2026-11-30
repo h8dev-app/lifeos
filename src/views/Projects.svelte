@@ -24,7 +24,10 @@
   import { priorityOf, STATUSES } from "../lib/tasks/board";
   import { onEscape } from "../lib/overlay";
   import CategoryIcon from "../components/CategoryIcon.svelte";
-  import BacklogModule from "../components/BacklogModule.svelte";
+  import BacklogPage from "../components/BacklogPage.svelte";
+  import { listStories } from "../lib/db/stories";
+  import { backlogTotals, recommendedOrder, type Story } from "../lib/projects/backlog";
+  import { formatHours, schedule } from "../lib/projects/schedule";
   import { setProjectModules } from "../lib/db/projects";
   import { listEntriesBetween, type RecentEntry } from "../lib/db/entries";
   import { formatEntryData } from "../lib/format";
@@ -40,6 +43,9 @@
   let tasks = $state<Task[]>([]);
   let filter = $state<"active" | "done">("active");
   let openId = $state<string | null>(app.openProjectId);
+  /** Module page shown inside a project (null = the project's overview). */
+  let section = $state<ModuleType | null>(null);
+  let stories = $state<Story[]>([]);
   let projectDialog = $state<{ project: Project | null } | null>(null);
   let taskDialog = $state<{ task: Task | null; milestoneId: string | null } | null>(null);
   let eventDialog = $state(false);
@@ -74,7 +80,9 @@
     const from = new Date(`${days[0]}T00:00:00`);
     loadAwDay(from, new Date()).then((r) => (aw = r)).catch(() => {});
     // Escape: back from a project to the list, then (App) closes the overlay.
+    // Escape: module page → project overview → projects list → (App) closes the overlay.
     return onEscape(() => {
+      if (section) { section = null; return true; }
       if (!openId) return false;
       openId = null;
       return true;
@@ -154,6 +162,7 @@
   }
 
   async function loadDetail(p: Project) {
+    stories = hasModule(p.modules, "backlog") ? await listStories(p.id) : [];
     if (hasModule(p.modules, "goals") || hasModule(p.modules, "habits")) {
       projEntries = await listEntriesBetween(entriesSince(p).toISOString(), new Date().toISOString());
     }
@@ -232,6 +241,7 @@
   // Load the detail when another project opens (not on every data reload).
   $effect(() => {
     const id = openId;
+    untrack(() => (section = null));
     if (!id) return;
     untrack(() => {
       const p = app.projects.find((x) => x.id === id);
@@ -385,63 +395,126 @@
   </section>
 {:else}
   <!-- ------------------------------------------------------------ detail -->
-  {@const prog = progressOf(detailTasks)}
-  {@const late = overdueCount(detailTasks, today())}
+  {@const current = section ? open.modules.find((m) => m.type === section) : undefined}
   <section class="detail">
     <div class="toolbar glass">
-      <button class="icon-btn" onclick={() => (openId = null)} title="Retour (Échap)" aria-label="Retour"><Icon name="chevron-left" /></button>
+      <button class="icon-btn" onclick={() => (current ? (section = null) : (openId = null))}
+        title={current ? `Retour à ${open.name} (Échap)` : "Retour aux projets (Échap)"} aria-label="Retour"><Icon name="chevron-left" /></button>
       <span class="pic big" style:background={open.color}>{#if open.icon}<Icon name={open.icon} size={18} />{/if}</span>
       <div class="titles">
-        <h2>{open.name}</h2>
-        <span class="sub">+{open.slug}{open.dueDate ? ` · échéance ${formatDay(open.dueDate)}` : ""}</span>
+        {#if current}
+          <button class="crumb" onclick={() => (section = null)}>{open.name}</button>
+          <h2>{moduleTitle(current)}</h2>
+        {:else}
+          <h2>{open.name}</h2>
+          <span class="sub">+{open.slug}{open.dueDate ? ` · échéance ${formatDay(open.dueDate)}` : ""}</span>
+        {/if}
       </div>
-      <Select label="Statut" value={open.status} onchange={(v) => run(() => setProjectStatus(open.id, v as ProjectStatus))}
-        options={PROJECT_STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
+      {#if !current}
+        <Select label="Statut" value={open.status} onchange={(v) => run(() => setProjectStatus(open.id, v as ProjectStatus))}
+          options={PROJECT_STATUSES.map((s) => ({ value: s.id, label: s.label }))} />
+      {/if}
       <span class="grow"></span>
-      {#if hasModule(open.modules, "claude") && open.folder}
-        <button onclick={() => openClaude(open)} title="Ouvrir Claude dans {open.folder}"><Icon name="square-terminal" size={15} /> Claude</button>
+      {#if !current}
+        <button onclick={() => (projectDialog = { project: open })} title="Nom, modules, couleur…"><Icon name="settings" size={15} /> Modifier</button>
       {/if}
-      {#if hasModule(open.modules, "tasks")}
-        <button onclick={() => openKanban(open)} title="Kanban filtré sur ce projet"><Icon name="list-checks" size={15} /> Kanban</button>
-      {/if}
-      <button onclick={() => (projectDialog = { project: open })} title="Nom, modules, couleur…"><Icon name="settings" size={15} /> Modifier</button>
     </div>
 
-    {#if open.modules.length === 0}
+    {#if current}
+      <div class="page">{@render module(open, current)}</div>
+    {:else if open.modules.length === 0}
       <div class="empty glass">
         <Icon name="sparkles" size={26} />
-        <p>Ce projet n'a encore aucun module. Choisis ce qu'il contient : tâches, objectifs, habitudes, agenda, notes, liens…</p>
+        <p>Ce projet n'a encore aucun module. Choisis ce qu'il contient : backlog, tâches, objectifs, habitudes, agenda, notes, liens…</p>
         <button class="primary" onclick={() => (projectDialog = { project: open })}><Icon name="plus" size={15} /> Ajouter des modules</button>
       </div>
     {:else}
-      <div class="cols" class:single={open.modules.every((m) => MODULE_TYPES[m.type].side) || open.modules.every((m) => !MODULE_TYPES[m.type].side)}>
-        <div class="col">
-          {#if open.description || hasModule(open.modules, "tasks")}
-            <div class="panel glass">
-              {#if hasModule(open.modules, "tasks")}
-                <div class="ph">
-                  <h3>Avancement</h3>
-                  <span class="muted">{prog.done}/{prog.total} tâches{late ? ` · ${late} en retard` : ""}</span>
-                </div>
-                <div class="bar big"><span style:width="{prog.pct}%" style:background={open.color}></span></div>
-              {/if}
-              {#if open.description}<p class="desc">{open.description}</p>{/if}
-            </div>
-          {/if}
-          {#each open.modules.filter((m) => !MODULE_TYPES[m.type].side) as m (m.type)}{@render module(open, m)}{/each}
-        </div>
-        <div class="col">
-          {#each open.modules.filter((m) => MODULE_TYPES[m.type].side) as m (m.type)}{@render module(open, m)}{/each}
-        </div>
+      {#if open.description}<p class="pdesc">{open.description}</p>{/if}
+      <div class="overview">
+        {#each open.modules as m, i (m.type)}{@render summary(open, m, i)}{/each}
       </div>
     {/if}
   </section>
 {/if}
 
+<!-- One card per module on the project page: the essentials and a link to its page. -->
+{#snippet summary(p: Project, m: ProjectModule, i: number)}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div class="sum glass anim-rise" style:animation-delay="{i * 35}ms" role="button" tabindex="0"
+    onclick={() => (section = m.type)} onkeydown={(e) => e.key === "Enter" && (section = m.type)}>
+    <div class="sum-head"><Icon name={MODULE_TYPES[m.type].icon} size={15} /><span>{moduleTitle(m)}</span></div>
+    <div class="sum-body">
+      {#if m.type === "backlog"}
+        {@const bt = backlogTotals(stories)}
+        {@const plan = schedule(recommendedOrder(stories).order, { start: today(), hoursPerDay: m.hoursPerDay ?? 2, weekends: m.weekends === true })}
+        <p class="big">{bt.open} <small>stor{bt.open > 1 ? "ies" : "y"} à faire</small></p>
+        <p class="muted">{formatHours(bt.hoursLeft)} de travail{plan.endDay && bt.open ? ` · fin ${formatDay(plan.endDay)}` : ""}</p>
+        {#if bt.open + bt.done}<span class="bar"><span style:width="{(bt.done / (bt.open + bt.done)) * 100}%" style:background={p.color}></span></span>{/if}
+      {:else if m.type === "tasks"}
+        {@const pr = progressOf(detailTasks)}
+        {@const late = overdueCount(detailTasks, today())}
+        <p class="big">{pr.total - pr.done} <small>à faire</small></p>
+        <p class="muted">{pr.done} faite{pr.done > 1 ? "s" : ""}{late ? ` · ${late} en retard` : ""}</p>
+        {#if pr.total}<span class="bar"><span style:width="{pr.pct}%" style:background={p.color}></span></span>{/if}
+      {:else if m.type === "milestones"}
+        {@const next = nextMilestone(detailMilestones)}
+        {@const reached = detailMilestones.filter((x) => x.doneAt).length}
+        <p class="big-text">{next ? next.title : detailMilestones.length ? "Tout est atteint" : "Aucune étape"}</p>
+        <p class="muted">{next?.dueDate ? `${formatDay(next.dueDate)} · ` : ""}{reached}/{detailMilestones.length} atteinte{reached > 1 ? "s" : ""}</p>
+      {:else if m.type === "goals"}
+        {#each (m.goals ?? []).slice(0, 2) as g (g.id)}
+          {@const pct = goalPct(goalValue(g, projEntries, goalStart(g.period, new Date(), new Date(p.createdAt))), g.target)}
+          <p class="goal-line"><span>{g.label}</span><span class="muted">{pct} %</span></p>
+          <span class="bar"><span style:width="{pct}%" style:background={pct >= 100 ? "var(--ok)" : p.color}></span></span>
+        {:else}<p class="muted">Aucun objectif chiffré.</p>{/each}
+      {:else if m.type === "habits"}
+        {#each (m.categoryIds ?? []).slice(0, 3) as cid (cid)}
+          {@const cat = app.categories.find((c) => c.id === cid)}
+          {#if cat}<p class="goal-line"><span>{cat.name}</span><span class="muted">{app.streaks.find((s) => s.categoryId === cid)?.current ?? 0} j d'affilée</span></p>{/if}
+        {:else}<p class="muted">Aucune habitude suivie.</p>{/each}
+      {:else if m.type === "agenda"}
+        {@const next = events[0]}
+        <p class="big-text">{next ? next.title : "Rien de prévu"}</p>
+        <p class="muted">{next ? eventWhen(next) : `/rdv … +${p.slug}`}{dueTasks.length ? ` · ${dueTasks.length} échéance${dueTasks.length > 1 ? "s" : ""}` : ""}</p>
+      {:else if m.type === "notes"}
+        <p class="big">{notes.length} <small>note{notes.length > 1 ? "s" : ""}</small></p>
+        <p class="muted ellipsis">{notes[0] ? `Dernière : ${notes[0].title}` : "Aucune note."}</p>
+      {:else if m.type === "time"}
+        <p class="big">{openTime ? formatSeconds(openTime.total) : "–"} <small>sur 7 jours</small></p>
+        {#if openTime}
+          <div class="mini-days">
+            {#each days as d (d)}<span><span style:height="{((openTime.byDay[d] ?? 0) / maxDay) * 100}%" style:background={p.color}></span></span>{/each}
+          </div>
+        {:else}<p class="muted">{p.keywords.length ? "ActivityWatch indisponible." : "Ajoute des mots-clés."}</p>{/if}
+      {:else if m.type === "github"}
+        {#if !p.repo}
+          <p class="muted">Aucun dépôt lié.</p>
+        {:else if commits && !("error" in commits) && commits[0]}
+          <p class="big-text ellipsis">{commits[0].message}</p>
+          <p class="muted">{p.repo} · {commits[0].date ? formatDay(commits[0].date.slice(0, 10)) : ""}</p>
+        {:else}
+          <p class="muted">{p.repo}</p>
+        {/if}
+      {:else if m.type === "links"}
+        {#each (m.links ?? []).slice(0, 3) as l (l.url)}
+          <button class="link" onclick={(e) => { e.stopPropagation(); openUrl(l.url); }} title={l.url}><Icon name="external-link" size={12} /> {l.label}</button>
+        {:else}<p class="muted">Aucun lien.</p>{/each}
+      {:else if m.type === "claude"}
+        {#if p.folder}
+          <p class="muted ellipsis"><code>{p.folder}</code></p>
+          <button class="link" onclick={(e) => { e.stopPropagation(); openClaude(p); }}><Icon name="square-terminal" size={12} /> Ouvrir Claude ici</button>
+        {:else}<p class="muted">Aucun dossier lié.</p>{/if}
+      {/if}
+    </div>
+    <span class="open">Ouvrir <Icon name="chevron-right" size={13} /></span>
+  </div>
+{/snippet}
+
 {#snippet module(p: Project, m: ProjectModule)}
   <div class="panel glass" class:grow-panel={m.type === "tasks" || m.type === "backlog"}>
-    <div class="ph">
-      <h3><Icon name={MODULE_TYPES[m.type].icon} size={14} /> {moduleTitle(m)}</h3>
+    <div class="ph" class:bare={m.type === "backlog"}>
+      <!-- The page's title is already in the toolbar. -->
+      <span class="grow"></span>
       {#if m.type === "tasks"}
         <button class="small-btn" onclick={() => (taskDialog = { task: null, milestoneId: null })}><Icon name="plus" size={13} /> Ajouter</button>
       {:else if m.type === "agenda"}
@@ -461,7 +534,8 @@
     </div>
 
     {#if m.type === "backlog"}
-      <BacklogModule project={p} onchange={() => guard(reload)} />
+      <BacklogPage project={p} module={m} onmodule={(patch) => updateModule(p, "backlog", patch)}
+        onchange={() => guard(async () => { await reload(); stories = await listStories(p.id); })} />
 
     {:else if m.type === "tasks"}
       {#if detailTasks.length === 0}<p class="muted small">Rien pour l'instant. Ou depuis la barre : <code>/tache … +{p.slug}</code></p>{/if}
@@ -751,7 +825,39 @@
   .meta span { display: inline-flex; align-items: center; gap: 4px; }
   .late { color: var(--error) !important; }
 
-  /* detail */
+  /* detail: overview of module cards, then a page per module */
+  .crumb { padding: 0; border: none; background: none; color: var(--text-muted); font-size: 12px; justify-content: flex-start; }
+  .crumb:hover { color: var(--accent); }
+  .pdesc { margin: 0; padding: 0 4px; color: var(--text-muted); font-size: 14px; }
+  .overview {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;
+    overflow: auto; min-height: 0; padding: 2px; align-content: start;
+  }
+  .sum {
+    display: flex; flex-direction: column; gap: 10px; min-height: 150px; padding: 16px; border-radius: var(--radius);
+    cursor: pointer; transition: transform 160ms var(--ease), border-color 160ms var(--ease);
+  }
+  .sum:hover, .sum:focus-visible { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); outline: none; }
+  .sum-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+  .sum-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .sum-body p { margin: 0; }
+  .big { font-size: 26px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 13px; font-weight: 400; color: var(--text-muted); }
+  .big-text { font-size: 15px; font-weight: 600; }
+  .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .goal-line { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .mini-days { display: flex; align-items: flex-end; gap: 4px; height: 34px; }
+  .mini-days > span { flex: 1; height: 100%; display: flex; align-items: flex-end; background: var(--surface); border-radius: 3px; overflow: hidden; }
+  .mini-days > span > span { display: block; width: 100%; }
+  .sum .link {
+    align-self: flex-start; padding: 3px 9px; font-size: 12px; border-radius: 7px;
+  }
+  .open { display: inline-flex; align-items: center; gap: 2px; align-self: flex-end; font-size: 12px; color: var(--text-muted); }
+  .sum:hover .open { color: var(--accent); }
+  .page { flex: 1; min-height: 0; overflow: auto; padding: 2px; }
+  .page > :global(.panel) { min-height: 100%; }
+  .ph.bare { display: none; }
+  /* detail (module pages) */
   .titles { display: flex; flex-direction: column; }
   .titles h2 { margin: 0; font-size: 18px; }
   .sub { color: var(--text-muted); font-size: 12px; font-family: var(--mono); }
@@ -760,8 +866,6 @@
   .panel { padding: 14px 16px; border-radius: var(--radius); }
   .grow-panel { flex: 1; }
   .ph { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 8px; }
-  h3 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
-  h3 :global(svg) { color: var(--text-muted); }
   .cols.single { grid-template-columns: 1fr; max-width: 900px; width: 100%; margin: 0 auto; }
   .goals { gap: 12px; }
   .goals li { flex-direction: column; align-items: stretch; gap: 5px; }

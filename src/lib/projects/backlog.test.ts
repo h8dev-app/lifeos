@@ -3,7 +3,7 @@ import { backlogTotals, blockers, dependents, recommendedOrder, wouldCreateCycle
 
 let n = 0;
 const s = (id: string, priority: StoryPriority, dependsOn: string[] = [], o: Partial<Story> = {}): Story => ({
-  id, projectId: "p", number: ++n, title: id, story: null, criteria: null, priority, points: 3,
+  id, projectId: "p", number: ++n, title: id, story: null, criteria: null, priority, estimateHours: 4, startDate: null,
   status: "todo", position: n, dependsOn, ...o,
 });
 
@@ -55,7 +55,7 @@ describe("backlog", () => {
   });
 
   it("totals", () => {
-    const all = [s("a", 1, [], { points: 5 }), s("b", 1, [], { points: 8, status: "done" }), s("c", 1, [], { points: null })];
-    expect(backlogTotals(all)).toEqual({ open: 2, done: 1, pointsLeft: 5, pointsDone: 8 });
+    const all = [s("a", 1, [], { estimateHours: 7 }), s("b", 1, [], { estimateHours: 14, status: "done" }), s("c", 1, [], { estimateHours: null })];
+    expect(backlogTotals(all)).toEqual({ open: 2, done: 1, hoursLeft: 7, hoursDone: 14, unestimated: 1 });
   });
 });

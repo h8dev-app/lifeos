@@ -35,6 +35,9 @@ export interface ProjectModule {
   /** Habits followed by the "habits" module. */
   categoryIds?: string[];
   links?: ProjectLink[];
+  /** Backlog planning: hours given to the project per day, week-ends worked. */
+  hoursPerDay?: number;
+  weekends?: boolean;
 }
 
 export const MODULE_TYPES: Record<ModuleType, { label: string; icon: IconName; desc: string; side: boolean }> = {
@@ -120,6 +123,11 @@ export function normalizeModules(raw: unknown): ProjectModule[] {
     }
     if (type === "habits") {
       m.categoryIds = (Array.isArray(o.categoryIds) ? o.categoryIds : []).filter((c): c is string => typeof c === "string").slice(0, 12);
+    }
+    if (type === "backlog") {
+      const h = Number(o.hoursPerDay);
+      if (Number.isFinite(h) && h >= 0.5 && h <= 12) m.hoursPerDay = h;
+      if (o.weekends === true) m.weekends = true;
     }
     if (type === "links") {
       m.links = (Array.isArray(o.links) ? o.links : []).flatMap((l): ProjectLink[] => {

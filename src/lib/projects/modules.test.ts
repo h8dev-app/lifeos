@@ -40,8 +40,10 @@ describe("project modules", () => {
       ] },
       { type: "links", links: [{ label: "Plan", url: "https://ex.com/plan" }, { url: "javascript:alert(1)" }] },
       { type: "habits", categoryIds: ["s", 3] },
+      { type: "backlog", hoursPerDay: 3, weekends: true },
     ]);
-    expect(out.map((m) => m.type)).toEqual(["tasks", "goals", "links", "habits"]);
+    expect(out.map((m) => m.type)).toEqual(["tasks", "goals", "links", "habits", "backlog"]);
+    expect(out[4]).toMatchObject({ hoursPerDay: 3, weekends: true });
     expect(out[0].title).toBe("Séances");
     expect(out[1].goals).toHaveLength(1);
     expect(out[2].links).toEqual([{ label: "Plan", url: "https://ex.com/plan" }]);
