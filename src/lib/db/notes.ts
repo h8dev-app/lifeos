@@ -285,3 +285,19 @@ export async function readNoteBody(id: string): Promise<{ title: string; body: s
   );
   return rows[0] ? { title: rows[0].title ?? "Sans titre", body: rows[0].body ?? "" } : null;
 }
+
+/**
+ * Remove a category: its notes move to "Sans catégorie" (nothing is
+ * deleted), then the empty folder goes to the notes trash.
+ */
+export async function deleteFolder(folder: string): Promise<number> {
+  const name = sanitizeFolderName(folder);
+  if (!name) throw new Error("Catégorie invalide.");
+  const notes = (await listNotes()).filter((n) => n.folder === name);
+  for (const n of notes) await moveNote(n, "");
+  if (!(await exists(TRASH, opts))) await mkdir(TRASH, { ...opts, recursive: true });
+  if (await exists(`${DIR}/${name}`, opts)) {
+    await rename(`${DIR}/${name}`, `${TRASH}/${Date.now()}-dossier-${name}`, renameOpts);
+  }
+  return notes.length;
+}

@@ -4,8 +4,8 @@
   import { onMount } from "svelte";
   import NoteEditor from "../components/NoteEditor.svelte";
   import NewNoteDialog from "../components/NewNoteDialog.svelte";
-  import { app, guard, say } from "../lib/app.svelte";
-  import { createFolder, createNote, deleteNote, listFolders, listNotes, moveNote, syncNotes, type NoteMeta } from "../lib/db/notes";
+  import { app, guard, reloadNoteFolders, say } from "../lib/app.svelte";
+  import { createFolder, createNote, deleteFolder, deleteNote, listFolders, listNotes, moveNote, syncNotes, type NoteMeta } from "../lib/db/notes";
   import { formatWhen } from "../lib/clock";
   import { onEscape } from "../lib/overlay";
   import Select from "../components/Select.svelte";
@@ -102,6 +102,19 @@
     openId = n.id;
   }
 
+  let confirmFolder = $state<string | null>(null);
+
+  async function removeFolder(f: string) {
+    confirmFolder = null;
+    const moved = await guard(() => deleteFolder(f));
+    if (moved === undefined) return;
+    filter = ALL;
+    openId = null;
+    await refresh();
+    await reloadNoteFolders();
+    say(`Catégorie « ${f} » supprimée${moved ? ` : ${moved} note${moved > 1 ? "s" : ""} sans catégorie` : ""}.`, "ok");
+  }
+
   async function addFolder() {
     const name = newFolderName.trim();
     newFolderMode = false;
@@ -141,9 +154,26 @@
         <span>Toutes les notes</span><span class="n">{notes.length}</span>
       </button>
       {#each folders as f (f)}
-        <button class="cat" class:active={filter === f} onclick={() => { filter = f; openId = null; }}>
-          <span class="fname"><Icon name="folder" size={14} /> {f}</span><span class="n">{count(f)}</span>
-        </button>
+        <div class="cat-row">
+          <button class="cat" class:active={filter === f} onclick={() => { filter = f; openId = null; confirmFolder = null; }}>
+            <span class="fname"><Icon name="folder" size={14} /> {f}</span><span class="n">{count(f)}</span>
+          </button>
+          {#if filter === f}
+            <button class="cat-del" onclick={() => (confirmFolder = f)} title="Supprimer la catégorie (les notes restent, sans catégorie)"
+              aria-label="Supprimer la catégorie {f}"><Icon name="trash-2" size={13} /></button>
+          {/if}
+        </div>
+        {#if confirmFolder === f}
+          {@const owner = app.projects.find((p) => p.notesFolder === f)}
+          <div class="confirm">
+            <p>Supprimer « {f} » ? {count(f) ? `Ses ${count(f)} note${count(f) > 1 ? "s" : ""} passe${count(f) > 1 ? "nt" : ""} dans « Sans catégorie ».` : ""}
+              {#if owner}<strong>C'est le dossier du projet « {owner.name} » : ses notes de cours ne lui seront plus rattachées.</strong>{/if}</p>
+            <div class="confirm-actions">
+              <button onclick={() => (confirmFolder = null)}>Annuler</button>
+              <button class="danger" onclick={() => removeFolder(f)}>Supprimer</button>
+            </div>
+          </div>
+        {/if}
       {/each}
       {#if uncategorized || folders.length === 0}
         <button class="cat" class:active={filter === ""} onclick={() => { filter = ""; openId = null; }}>
@@ -223,6 +253,19 @@
 
 <style>
   .notes { display: grid; grid-template-columns: 240px 1fr; gap: 24px; height: 100%; max-width: 1280px; width: 100%; margin: 0 auto; min-height: 0; }
+  .cat-row { display: flex; align-items: center; gap: 2px; }
+  .cat-row .cat { flex: 1; min-width: 0; }
+  .cat-del {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px;
+    background: none; border: 1px solid transparent; color: var(--text-muted); cursor: pointer;
+  }
+  .cat-del:hover { color: var(--error); border-color: var(--border); }
+  .confirm { padding: 10px; border-radius: 10px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--error) 40%, var(--border)); font-size: 13px; }
+  .confirm p { margin: 0 0 8px; line-height: 1.4; }
+  .confirm strong { display: block; margin-top: 4px; color: var(--warn); font-weight: 500; }
+  .confirm-actions { display: flex; justify-content: flex-end; gap: 6px; }
+  .confirm-actions button { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  .confirm-actions .danger { color: var(--error); border-color: var(--error); }
   aside { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding: 14px; border-radius: var(--radius); }
   .new {
     background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px;
