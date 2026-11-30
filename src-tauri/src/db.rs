@@ -56,6 +56,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0007_project_modules.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 8,
+            description: "backlog",
+            sql: include_str!("../migrations/0008_backlog.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

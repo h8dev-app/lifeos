@@ -238,3 +238,9 @@ Onglet Projets (Ctrl+3) : une carte par projet (avancement, jalon suivant, tâch
 ## Accueil personnalisable
 
 Bouton « Ajouter un bloc » sur l'accueil : horloge, agenda (jour, 3 jours, semaine), tâches filtrées (du jour, toutes, en retard ; par projet ou catégorie), projet, projets en cours, notes récentes (par dossier), note épinglée, post-it, séries et journal des habitudes, temps d'écran. Plusieurs blocs du même type sont possibles. Le bouton réglages d'un bloc permet de le renommer et de choisir son contenu ; « Disposer » pour le déplacer et le redimensionner. Chaque bloc peut aussi être épinglé sur l'écran.
+
+## Types de projet et backlog
+
+À la création d'un projet, un modèle (Développement, Sport, Études, Perso, Vide) donne ses modules ; on peut ensuite en ajouter, en retirer, les renommer et les réordonner (« Modifier »). Modules : backlog, tâches, jalons, objectifs chiffrés (calculés avec les habitudes, ex. 100 km avec /sport), habitudes suivies, agenda, notes, temps passé, GitHub, liens, dossier & Claude.
+
+Backlog (projets de développement) : user stories avec récit « En tant que …, je veux …, afin de … », critères d'acceptation, priorité MoSCoW, estimation en points, statut et dépendances. L'« ordre conseillé » place chaque story après celles dont elle dépend, puis par priorité ; les stories bloquées et les dépendances en boucle sont signalées. Une story peut être transformée en tâche du projet.

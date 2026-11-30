@@ -7,7 +7,7 @@ import type { IconName } from "../ui/iconNames";
 import type { Category, EntryData } from "../types";
 
 export type ModuleType =
-  | "tasks" | "milestones" | "goals" | "habits" | "agenda" | "notes" | "time" | "github" | "links" | "claude";
+  | "backlog" | "tasks" | "milestones" | "goals" | "habits" | "agenda" | "notes" | "time" | "github" | "links" | "claude";
 
 export type GoalPeriod = "total" | "week" | "month";
 
@@ -38,6 +38,10 @@ export interface ProjectModule {
 }
 
 export const MODULE_TYPES: Record<ModuleType, { label: string; icon: IconName; desc: string; side: boolean }> = {
+  backlog: {
+    label: "Backlog", icon: "list-ordered", side: false,
+    desc: "User stories : priorité, estimation, dépendances, et l'ordre conseillé pour les faire.",
+  },
   tasks: { label: "Tâches", icon: "list-checks", desc: "Ce qu'il y a à faire, par statut.", side: false },
   milestones: { label: "Jalons", icon: "flag", desc: "Les grandes étapes datées.", side: false },
   goals: { label: "Objectifs", icon: "target", desc: "Des objectifs chiffrés suivis avec tes habitudes (ex. 100 km).", side: false },
@@ -66,8 +70,8 @@ export interface ProjectTemplate {
 
 export const TEMPLATES: ProjectTemplate[] = [
   {
-    id: "dev", label: "Développement", icon: "code", desc: "Tâches, jalons, temps passé, GitHub, Claude.",
-    modules: [mod("tasks"), mod("milestones"), mod("time"), mod("agenda"), mod("notes"), mod("github"), mod("claude")],
+    id: "dev", label: "Développement", icon: "code", desc: "Backlog de user stories, tâches, jalons, temps, GitHub, Claude.",
+    modules: [mod("backlog"), mod("tasks"), mod("milestones"), mod("time"), mod("agenda"), mod("notes"), mod("github"), mod("claude")],
   },
   {
     id: "sport", label: "Sport", icon: "dumbbell", desc: "Objectifs chiffrés, habitudes, étapes, séances.",

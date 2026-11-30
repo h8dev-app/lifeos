@@ -24,6 +24,7 @@
   import { priorityOf, STATUSES } from "../lib/tasks/board";
   import { onEscape } from "../lib/overlay";
   import CategoryIcon from "../components/CategoryIcon.svelte";
+  import BacklogModule from "../components/BacklogModule.svelte";
   import { setProjectModules } from "../lib/db/projects";
   import { listEntriesBetween, type RecentEntry } from "../lib/db/entries";
   import { formatEntryData } from "../lib/format";
@@ -438,7 +439,7 @@
 {/if}
 
 {#snippet module(p: Project, m: ProjectModule)}
-  <div class="panel glass" class:grow-panel={m.type === "tasks"}>
+  <div class="panel glass" class:grow-panel={m.type === "tasks" || m.type === "backlog"}>
     <div class="ph">
       <h3><Icon name={MODULE_TYPES[m.type].icon} size={14} /> {moduleTitle(m)}</h3>
       {#if m.type === "tasks"}
@@ -459,7 +460,10 @@
       {/if}
     </div>
 
-    {#if m.type === "tasks"}
+    {#if m.type === "backlog"}
+      <BacklogModule project={p} onchange={() => guard(reload)} />
+
+    {:else if m.type === "tasks"}
       {#if detailTasks.length === 0}<p class="muted small">Rien pour l'instant. Ou depuis la barre : <code>/tache … +{p.slug}</code></p>{/if}
       {#each STATUSES as s (s.id)}
         {@const list = detailTasks.filter((t) => t.status === s.id)}

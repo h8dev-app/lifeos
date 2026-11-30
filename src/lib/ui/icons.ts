@@ -59,6 +59,9 @@ import Car from "@lucide/svelte/icons/car";
 import Tag from "@lucide/svelte/icons/tag";
 import Search from "@lucide/svelte/icons/search";
 import KeyRound from "@lucide/svelte/icons/key-round";
+import GitBranch from "@lucide/svelte/icons/git-branch";
+import Lock from "@lucide/svelte/icons/lock";
+import ListOrdered from "@lucide/svelte/icons/list-ordered";
 import Trophy from "@lucide/svelte/icons/trophy";
 import Link from "@lucide/svelte/icons/link";
 import Target from "@lucide/svelte/icons/target";
@@ -127,6 +130,9 @@ export const ICONS: Record<IconName, Component<any>> = {
   "tag": Tag,
   "search": Search,
   "key-round": KeyRound,
+  "git-branch": GitBranch,
+  "lock": Lock,
+  "list-ordered": ListOrdered,
   "trophy": Trophy,
   "link": Link,
   "target": Target,
