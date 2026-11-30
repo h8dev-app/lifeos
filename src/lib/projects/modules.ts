@@ -35,7 +35,7 @@ export interface ProjectModule {
   /** Habits followed by the "habits" module. */
   categoryIds?: string[];
   links?: ProjectLink[];
-  /** Backlog planning: hours given to the project per day, week-ends worked. */
+  /** Backlog planning: maximum hours of user stories per day, week-ends worked. */
   hoursPerDay?: number;
   weekends?: boolean;
 }

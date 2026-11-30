@@ -145,3 +145,11 @@ export const setStoriesStatus = (ids: string[], status: StoryStatus) =>
 export async function deleteStories(ids: string[]): Promise<void> {
   for (const id of ids) await deleteStory(id);
 }
+
+/** Date of a story (planning drag and drop, table); null = placed automatically. */
+export async function setStoryStartDate(id: string, day: string | null): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE user_stories SET start_date = $1, updated_at = $2 WHERE id = $3", [day, nowIso(), id]);
+}
+
+export const setStoriesStartDate = (ids: string[], day: string | null) => updateMany(ids, "start_date = $2", [day]);

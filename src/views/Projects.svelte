@@ -446,7 +446,7 @@
     <div class="sum-body">
       {#if m.type === "backlog"}
         {@const bt = backlogTotals(stories)}
-        {@const plan = schedule(recommendedOrder(stories).order, { start: today(), hoursPerDay: m.hoursPerDay ?? 2, weekends: m.weekends === true })}
+        {@const plan = schedule(recommendedOrder(stories).order, { start: today(), maxPerDay: m.hoursPerDay ?? 4, weekends: m.weekends === true })}
         <p class="big">{bt.open} <small>stor{bt.open > 1 ? "ies" : "y"} à faire</small></p>
         <p class="muted">{formatHours(bt.hoursLeft)} de travail{plan.endDay && bt.open ? ` · fin ${formatDay(plan.endDay)}` : ""}</p>
         {#if bt.open + bt.done}<span class="bar"><span style:width="{(bt.done / (bt.open + bt.done)) * 100}%" style:background={p.color}></span></span>{/if}

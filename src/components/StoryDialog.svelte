@@ -122,7 +122,7 @@
           <input type="text" inputmode="decimal" bind:value={custom} placeholder={estimate ? formatHours(estimate) : "ex. 10"} />
         </label>
         <label class="field">
-          <span class="label">Commencer le <small>(sinon : après la précédente)</small></span>
+          <span class="label">Date <small>(vide : placée automatiquement)</small></span>
           <input type="date" bind:value={startDate} />
         </label>
         <div class="field narrow">

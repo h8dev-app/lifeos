@@ -1,9 +1,12 @@
 /**
- * Backlog planning (pure, tested): place the open user stories on a
- * timeline from their estimated hours and the time given to the project
- * each day. Stories follow the recommended order one after the other; a
- * story with its own start date runs in parallel and may stack on others
- * (shown as an overloaded day).
+ * Backlog planning by day (pure, tested).
+ *
+ * - A story with a date goes on that day (several days if it needs more
+ *   than the daily maximum), even if the day is already full: the day is
+ *   then overloaded and shown as such.
+ * - A story without a date goes, in the recommended order, into the first
+ *   days that still have room, never before the stories it depends on.
+ * - The daily maximum is the hours of user stories the user allows per day.
  */
 import { addDays } from "../dates";
 import type { Story } from "./backlog";
@@ -13,6 +16,7 @@ export const DAY_HOURS = 7;
 
 /** Estimate presets, in hours of work. */
 export const ESTIMATES: { hours: number; label: string; short: string }[] = [
+  { hours: 0.5, label: "30 minutes", short: "30 min" },
   { hours: 1, label: "1 heure", short: "1 h" },
   { hours: 2, label: "2 heures", short: "2 h" },
   { hours: 4, label: "Une demi-journée", short: "½ j" },
@@ -22,9 +26,13 @@ export const ESTIMATES: { hours: number; label: string; short: string }[] = [
   { hours: 35, label: "Une semaine", short: "1 sem" },
 ];
 
-/** 3 → "3 h", 7 → "1 j", 10.5 → "1,5 j", 35 → "5 j". */
+/** Length used for a story without estimate. */
+export const UNESTIMATED_HOURS = 1;
+
+/** 0.5 → "30 min", 3 → "3 h", 7 → "1 j", 10.5 → "1,5 j". */
 export function formatHours(h: number | null): string {
   if (h === null || !(h > 0)) return "–";
+  if (h < 1) return `${Math.round(h * 60)} min`;
   if (h < DAY_HOURS) return `${Math.round(h * 10) / 10} h`.replace(".", ",");
   return `${Math.round((h / DAY_HOURS) * 10) / 10} j`.replace(".", ",");
 }
@@ -32,33 +40,42 @@ export function formatHours(h: number | null): string {
 export interface ScheduleOptions {
   /** First day of the planning (YYYY-MM-DD), usually today. */
   start: string;
-  /** Hours given to the project each working day. */
-  hoursPerDay: number;
+  /** Hours of user stories allowed per day. */
+  maxPerDay: number;
   /** Count Saturdays and Sundays as working days. */
   weekends: boolean;
 }
 
+/** Part of a story placed on one day. */
+export interface Segment {
+  story: Story;
+  hours: number;
+  /** The story already started on an earlier day. */
+  continued: boolean;
+}
+
 export interface Planned {
   story: Story;
-  /** Position in working days from the first day (fractional). */
-  start: number;
-  end: number;
-  /** Calendar days of the first and last working day used. */
   startDay: string;
   endDay: string;
-  /** Row when stories overlap (0 = first). */
-  lane: number;
-  /** False when the story has no estimate (a default length is used). */
+  /** Placed by its own date (true) or automatically (false). */
+  pinned: boolean;
   estimated: boolean;
+  /** Its date is before the end of a story it depends on. */
+  tooEarly: boolean;
+}
+
+export interface DayPlan {
+  day: string;
+  segments: Segment[];
+  /** Hours planned this day. */
+  hours: number;
 }
 
 export interface Schedule {
   items: Planned[];
-  /** Working days shown (calendar dates). */
-  days: string[];
-  /** Share of the day's hours planned, per working day (1 = full, above = too much at once). */
-  load: number[];
-  /** Last working day of the backlog, null when empty. */
+  days: DayPlan[];
+  /** Last day used, null when nothing is planned. */
   endDay: string | null;
 }
 
@@ -86,65 +103,93 @@ export function workdays(start: string, count: number, weekends: boolean): strin
   return out;
 }
 
-/** Index of a calendar day among the working days from `start` (days before → 0). */
-function workIndex(day: string, start: string, weekends: boolean): number {
-  if (day <= start) return 0;
-  let i = 0;
-  let d = nextWorkday(start, weekends);
-  while (d < day) {
-    i++;
-    d = nextWorkday(addDays(d, 1), weekends);
-  }
-  return i;
-}
+const EPS = 1e-9;
 
-/**
- * Plan the stories of `order` (recommended order, open ones). Each story
- * starts after the end of the previous one and of its dependencies, unless
- * it has its own start date (then it may overlap others).
- */
+/** Plan the open stories of `order` (recommended order) day by day. */
 export function schedule(order: Story[], opts: ScheduleOptions): Schedule {
-  const perDay = Math.max(0.5, opts.hoursPerDay);
-  const endOf = new Map<string, number>();
-  const raw: Omit<Planned, "startDay" | "endDay" | "lane">[] = [];
-  let cursor = 0;
-  for (const story of order) {
-    const estimated = story.estimateHours !== null && story.estimateHours > 0;
-    const length = (estimated ? story.estimateHours! : perDay) / perDay;
-    const depsEnd = Math.max(0, ...story.dependsOn.map((d) => endOf.get(d) ?? 0));
-    let start: number;
-    if (story.startDate) {
-      start = Math.max(workIndex(story.startDate, opts.start, opts.weekends), depsEnd);
-    } else {
-      start = Math.max(cursor, depsEnd);
-      cursor = start + length;
+  const max = Math.max(0.5, opts.maxPerDay);
+  const byDay = new Map<string, Segment[]>();
+  const used = (d: string) => (byDay.get(d) ?? []).reduce((n, s) => n + s.hours, 0);
+  const put = (d: string, seg: Segment) => byDay.set(d, [...(byDay.get(d) ?? []), seg]);
+  const endOf = new Map<string, string>();
+  const items: Planned[] = [];
+
+  // Stories with a date first: they keep their day whatever the load.
+  const pinned = order.filter((s) => s.startDate);
+  const auto = order.filter((s) => !s.startDate);
+  const first = nextWorkday(opts.start, opts.weekends);
+
+  for (const story of pinned) {
+    const estimated = !!story.estimateHours && story.estimateHours > 0;
+    let left = estimated ? story.estimateHours! : UNESTIMATED_HOURS;
+    let d = nextWorkday(story.startDate!, opts.weekends);
+    const startDay = d;
+    let continued = false;
+    while (left > EPS) {
+      const h = Math.min(left, max);
+      put(d, { story, hours: h, continued });
+      left -= h;
+      continued = true;
+      if (left > EPS) d = nextWorkday(addDays(d, 1), opts.weekends);
     }
-    endOf.set(story.id, start + length);
-    raw.push({ story, start, end: start + length, estimated });
+    endOf.set(story.id, d);
+    items.push({ story, startDay, endDay: d, pinned: true, estimated, tooEarly: false });
   }
 
-  const total = Math.max(5, Math.ceil(Math.max(0, ...raw.map((r) => r.end))) + 2);
-  const days = workdays(opts.start, total, opts.weekends);
-  const dayAt = (pos: number) => days[Math.min(days.length - 1, Math.max(0, Math.floor(pos)))];
+  for (const story of auto) {
+    const estimated = !!story.estimateHours && story.estimateHours > 0;
+    let left = estimated ? story.estimateHours! : UNESTIMATED_HOURS;
+    // Never before the stories it depends on (their last day is allowed).
+    let d = story.dependsOn.reduce((acc, id) => {
+      const e = endOf.get(id);
+      return e && e > acc ? e : acc;
+    }, first);
+    d = nextWorkday(d, opts.weekends);
+    let startDay: string | null = null;
+    let continued = false;
+    while (left > EPS) {
+      const room = max - used(d);
+      if (room > EPS) {
+        const h = Math.min(left, room);
+        put(d, { story, hours: h, continued });
+        startDay ??= d;
+        left -= h;
+        continued = true;
+      }
+      if (left > EPS) d = nextWorkday(addDays(d, 1), opts.weekends);
+    }
+    endOf.set(story.id, d);
+    items.push({ story, startDay: startDay!, endDay: d, pinned: false, estimated, tooEarly: false });
+  }
 
-  // Lanes: first free row, by start.
-  const laneEnds: number[] = [];
-  const items: Planned[] = [...raw]
-    .sort((a, b) => a.start - b.start)
-    .map((r) => {
-      let lane = laneEnds.findIndex((e) => e <= r.start + 1e-9);
-      if (lane === -1) lane = laneEnds.length;
-      laneEnds[lane] = r.end;
-      return { ...r, lane, startDay: dayAt(r.start), endDay: dayAt(r.end - 1e-9) };
-    });
+  // A dated story placed before the end of one it depends on.
+  for (const it of items) {
+    it.tooEarly = it.pinned && it.story.dependsOn.some((id) => (endOf.get(id) ?? "") > it.startDay);
+  }
 
-  // Each story uses the whole daily time while it runs: a day is overloaded
-  // only when stories really overlap (not when one ends and the next starts).
-  const load = days.map((_, i) =>
-    Math.round(items.reduce((sum, p) => sum + Math.max(0, Math.min(p.end, i + 1) - Math.max(p.start, i)), 0) * 100) / 100);
-  const endDay = items.length ? dayAt(Math.max(...items.map((p) => p.end)) - 1e-9) : null;
-  return { items: order.map((s) => items.find((p) => p.story.id === s.id)!), days, load, endDay };
+  const lastDay = [...byDay.keys()].sort().pop() ?? null;
+  const span = lastDay ? Math.max(5, workdaysBetween(first, lastDay, opts.weekends) + 3) : 5;
+  const days = workdays(first, span, opts.weekends).map((day) => ({ day, segments: byDay.get(day) ?? [], hours: used(day) }));
+  // Dated stories before today are still shown, on their day.
+  const past = [...byDay.keys()].filter((d) => d < first).sort()
+    .map((day) => ({ day, segments: byDay.get(day)!, hours: used(day) }));
+  return {
+    items: order.map((s) => items.find((p) => p.story.id === s.id)!),
+    days: [...past, ...days],
+    endDay: lastDay,
+  };
 }
 
-/** Days where more than one story is in progress. */
-export const overloadedDays = (s: Schedule) => s.days.filter((_, i) => s.load[i] > 1.001);
+function workdaysBetween(a: string, b: string, weekends: boolean): number {
+  let n = 0;
+  let d = a;
+  while (d < b) {
+    d = nextWorkday(addDays(d, 1), weekends);
+    n++;
+  }
+  return n;
+}
+
+/** Days with more hours planned than allowed. */
+export const overloadedDays = (s: Schedule, maxPerDay: number) =>
+  s.days.filter((d) => d.hours > maxPerDay + 1e-6).map((d) => d.day);

@@ -5,7 +5,7 @@
   import { guard, reloadTasks, say } from "../lib/app.svelte";
   import {
     addStory, deleteStories, deleteStory, listStories, setStoriesCategory, setStoriesEstimate, setStoriesPriority,
-    setStoriesStatus, setStoryEstimate, setStoryPriority, setStoryStatus, updateStory, type StoryInput,
+    setStoriesStatus, setStoryEstimate, setStoryPriority, setStoryStartDate, setStoryStatus, updateStory, type StoryInput,
   } from "../lib/db/stories";
   import { addTask } from "../lib/db/tasks";
   import {
@@ -74,20 +74,23 @@
   }
 
   // ------------------------------------------------------------ planning
-  const hoursPerDay = $derived(module.hoursPerDay ?? 2);
+  // Maximum hours of user stories per day (saved in the module as hoursPerDay).
+  const maxPerDay = $derived(module.hoursPerDay ?? 4);
   const weekends = $derived(module.weekends === true);
   const ordered = $derived(recommendedOrder(stories));
-  const plan = $derived(schedule(ordered.order, { start: today(), hoursPerDay, weekends }));
+  const plan = $derived(schedule(ordered.order, { start: today(), maxPerDay, weekends }));
   const totals = $derived(backlogTotals(stories));
-  const overloaded = $derived(overloadedDays(plan));
+  const overloaded = $derived(overloadedDays(plan, maxPerDay));
   const done = $derived(stories.filter((s) => s.status === "done" && inFilter(s)));
   const rankOf = (id: string) => ordered.order.findIndex((s) => s.id === id) + 1;
   const plannedOf = (id: string) => plan.items.find((p) => p.story.id === id);
   const num = (id: string) => stories.find((s) => s.id === id)?.number;
   const rows = $derived([...ordered.order, ...ordered.cyclic].filter(inFilter));
-  const planRows = $derived(plan.items.filter((p) => inFilter(p.story)));
+  // Days of the planning, with only the stories of the chosen category.
+  const planDays = $derived(plan.days.map((d) => ({ ...d, segments: d.segments.filter((sg) => inFilter(sg.story)) })));
+  const anyPlanned = $derived(planDays.some((d) => d.segments.length));
 
-  const PACE = [1, 2, 3, 4, 5, 6, 7, 8].map((h) => ({ value: String(h), label: `${h} h par jour` }));
+  const PACE = [1, 2, 3, 4, 5, 6, 7, 8, 10].map((h) => ({ value: String(h), label: `${h} h max par jour` }));
   const ESTIMATE_OPTIONS = [{ value: "", label: "À estimer" }, ...ESTIMATES.map((e) => ({ value: String(e.hours), label: e.label }))];
   const PRIORITY_OPTIONS = STORY_PRIORITIES.map((p) => ({ value: String(p.id), label: p.short, color: p.color }));
 
@@ -171,16 +174,31 @@
     });
   }
 
-  // ------------------------------------------------------------ timeline
-  const ZOOMS = [44, 72, 110];
+  // ------------------------------------------------------------ planning by day
+  const ZOOMS = [{ col: 150, hour: 24 }, { col: 200, hour: 34 }, { col: 260, hour: 46 }];
   let zoom = $state(1);
-  const dayW = $derived(ZOOMS[zoom]);
+  const z = $derived(ZOOMS[zoom]);
   const t = today();
+  const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short" });
   const dayNum = (d: string) => Number(d.slice(8));
-  const weekday = (d: string) => ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."][new Date(`${d}T12:00:00`).getDay()];
-  const isMonday = (d: string) => new Date(`${d}T12:00:00`).getDay() === 1;
-  const monthOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { month: "long" });
-  const loadColor = (n: number) => (n > 1.001 ? "var(--error)" : n > 0 ? "var(--ok)" : "transparent");
+  const monthOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { month: "short" });
+  const itemOf = (id: string) => plan.items.find((p) => p.story.id === id);
+
+  // Drag a story onto a day = give it that date.
+  let dropDay = $state<string | null>(null);
+  function dragStart(e: DragEvent, s: Story) {
+    e.dataTransfer?.setData("text/x-lifeos-story", s.id);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  }
+  async function dropOn(e: DragEvent, day: string) {
+    e.preventDefault();
+    dropDay = null;
+    const id = e.dataTransfer?.getData("text/x-lifeos-story");
+    const s = stories.find((x) => x.id === id);
+    if (!s || s.startDate === day) return;
+    await run(() => setStoryStartDate(s.id, day));
+    say(`#${s.number} placée le ${formatDay(day)}.`, "ok");
+  }
 </script>
 
 <!-- ------------------------------------------------------------ header -->
@@ -196,8 +214,8 @@
     {#if totals.unestimated}<span class="muted"> · {totals.unestimated} à estimer</span>{/if}
   </p>
   <span class="grow"></span>
-  <div class="pace" title="Temps que tu donnes à ce projet chaque jour : il règle la durée des barres du planning">
-    <Select label="Rythme" value={String(hoursPerDay)} onchange={(v) => onmodule({ hoursPerDay: Number(v) })} options={PACE} />
+  <div class="pace" title="Heures de user stories au plus par jour : les stories sans date remplissent les jours jusqu'à ce maximum, un jour qui le dépasse passe au rouge">
+    <Select label="Maximum par jour" value={String(maxPerDay)} onchange={(v) => onmodule({ hoursPerDay: Number(v) })} options={PACE} />
     <label class="check"><input type="checkbox" checked={weekends} onchange={(e) => onmodule({ weekends: e.currentTarget.checked })} /> week-ends</label>
   </div>
   <button class="primary" onclick={() => (dialog = { story: null })}><Icon name="plus" size={14} /> Story</button>
@@ -268,7 +286,7 @@
           <th>Priorité</th>
           <th>Temps</th>
           <th>Dépend de</th>
-          <th>Prévue</th>
+          <th title="Vide : placée automatiquement (heure max par jour, dépendances)">Date</th>
           <th>Statut</th>
         </tr>
       </thead>
@@ -305,7 +323,12 @@
               {:else}<span class="muted">–</span>
               {/each}
             </td>
-            <td class="c-when">{#if pl}{formatDay(pl.startDay)}<br /><span class="muted">→ {formatDay(pl.endDay)}</span>{:else}–{/if}</td>
+            <td class="c-when">
+              <input type="date" class="date" class:auto={!s.startDate} value={s.startDate ?? ""}
+                onchange={(e) => run(() => setStoryStartDate(s.id, e.currentTarget.value || null))} aria-label="Date de #{s.number}" />
+              {#if pl && !s.startDate}<span class="muted small">auto : {formatDay(pl.startDay)}</span>
+              {:else if pl?.tooEarly}<span class="late small">avant sa dépendance</span>{/if}
+            </td>
             <td>
               <Select label="Statut" value={s.status} onchange={(v) => run(() => setStoryStatus(s.id, v as StoryStatus))}
                 options={STORY_STATUSES.map((x) => ({ value: x.id, label: x.label }))} />
@@ -325,75 +348,73 @@
   </form>
 
 {:else if tab === "plan"}
-  <!-- ------------------------------------------------------------ planning -->
-  {#if planRows.length === 0}
+  <!-- ------------------------------------------------------------ planning by day -->
+  {#if !anyPlanned}
     <div class="empty">
       <Icon name="calendar-clock" size={26} />
-      <p>Ajoute des user stories et estime leur temps : elles s'aligneront ici dans l'ordre où les faire, avec leur durée réelle à ton rythme ({hoursPerDay} h par jour).</p>
+      <p>Donne une date à tes stories (ou laisse LifeOS les placer) : chaque jour montrera ses stories empilées, jusqu'à {maxPerDay} h par jour.</p>
     </div>
   {:else}
     {#if overloaded.length}
-      <div class="warn"><Icon name="alarm-clock" size={14} /> Trop de travail prévu le{overloaded.length > 1 ? "s" : ""} {overloaded.map((d) => formatDay(d)).join(", ")} : des stories s'empilent (date de début imposée).</div>
+      <div class="warn"><Icon name="alarm-clock" size={14} /> Plus de {maxPerDay} h prévues le{overloaded.length > 1 ? "s" : ""} {overloaded.map((d) => formatDay(d)).join(", ")}.</div>
     {/if}
     <div class="zoom">
+      <span class="muted small">Glisse une story sur un jour pour lui donner cette date.</span>
+      <span class="grow"></span>
       <span class="muted small">Zoom</span>
       <button onclick={() => (zoom = Math.max(0, zoom - 1))} disabled={zoom === 0} aria-label="Dézoomer">−</button>
       <button onclick={() => (zoom = Math.min(ZOOMS.length - 1, zoom + 1))} disabled={zoom === ZOOMS.length - 1} aria-label="Zoomer">+</button>
     </div>
-    <div class="timeline" style:--day-w="{dayW}px">
-      <div class="labels">
-        <div class="lh"></div>
-        <div class="lmeter">Charge du jour</div>
-        {#each planRows as p (p.story.id)}
-          <button class="lrow" onclick={() => (dialog = { story: p.story })} title={p.story.title}>
-            <span class="rank">{rankOf(p.story.id)}</span>
-            {#if p.story.category}<i class="dot" style:background={color(p.story.category)} title={p.story.category}></i>{/if}
-            <span class="lt">{p.story.title}</span>
-          </button>
-        {/each}
-      </div>
-      <div class="scroll">
-        <div class="grid" style:width="{plan.days.length * dayW}px">
-          <div class="days">
-            {#each plan.days as d, i (d)}
-              <div class="day" class:today={d === t} class:monday={isMonday(d) && i > 0}>
-                <span class="mon">{i === 0 || dayNum(d) === 1 ? monthOf(d) : ""}</span>
-                <span class="wd">{dayW >= 70 ? weekday(d) : weekday(d)[0].toUpperCase()}</span><span class="dn">{dayNum(d)}</span>
-              </div>
-            {/each}
+    <div class="board" style:--col="{z.col}px">
+      {#each planDays as d (d.day)}
+        {@const over = d.hours > maxPerDay + 1e-6}
+        <div class="dcol" class:today={d.day === t} class:past={d.day < t} class:over class:drop={dropDay === d.day}
+          role="list" aria-label={formatDay(d.day)}
+          ondragover={(e) => { e.preventDefault(); dropDay = d.day; }}
+          ondragleave={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) dropDay = null; }}
+          ondrop={(e) => dropOn(e, d.day)}>
+          <div class="dhead">
+            <span class="wd">{weekday(d.day)}</span>
+            <span class="dn">{dayNum(d.day)}</span>
+            <span class="mon">{monthOf(d.day)}</span>
           </div>
-          <div class="meter">
-            {#each plan.load as n, i (i)}
-              <span class="mcell" title="{formatDay(plan.days[i])} : {formatHours(n * hoursPerDay)} prévues pour {hoursPerDay} h">
-                <span style:height="{Math.min(n, 2) * 50}%" style:background={loadColor(n)}></span>
-              </span>
-            {/each}
+          <div class="dmeter" title="{formatHours(d.hours)} prévues, {maxPerDay} h au plus">
+            <span class="track"><span class="fill" style:width="{Math.min(d.hours / maxPerDay, 1) * 100}%"></span></span>
+            <span class="dh">{d.hours ? formatHours(d.hours) : "0 h"} / {maxPerDay} h</span>
           </div>
-          {#each planRows as p (p.story.id)}
-            {@const pr = storyPriority(p.story.priority)}
-            {@const wait = blockers(p.story, stories)}
-            <div class="row">
-              {#each plan.days as d, i (d)}<span class="cell" class:monday={isMonday(d) && i > 0} class:today={d === t}></span>{/each}
-              <button class="bar" class:guess={!p.estimated} class:doing={p.story.status === "doing"}
-                style:left="{p.start * dayW + 3}px" style:width="{Math.max((p.end - p.start) * dayW - 6, 22)}px"
-                style:--c={pr.color}
-                title="#{p.story.number} {p.story.title} · {p.estimated ? formatHours(p.story.estimateHours) : 'non estimée'} · {formatDay(p.startDay)} → {formatDay(p.endDay)}{wait.length ? ` · après ${wait.map((w) => `#${w.number}`).join(', ')}` : ''}"
-                onclick={() => (dialog = { story: p.story })}>
-                {#if wait.length}<Icon name="lock" size={12} />{/if}
-                <span class="bt">{p.estimated ? formatHours(p.story.estimateHours) : "?"}{dayW >= 70 && (p.end - p.start) * dayW > 140 ? ` · ${p.story.title}` : ""}</span>
+          <div class="dstack">
+            {#each d.segments as sg, i (sg.story.id + i)}
+              {@const pr = storyPriority(sg.story.priority)}
+              {@const it = itemOf(sg.story.id)}
+              {@const wait = blockers(sg.story, stories)}
+              <button class="block" class:pinned={it?.pinned} class:guess={!it?.estimated} class:cont={sg.continued}
+                class:doing={sg.story.status === "doing"}
+                style:--c={pr.color} style:min-height="{Math.max(36, sg.hours * z.hour)}px"
+                draggable="true" ondragstart={(e) => dragStart(e, sg.story)}
+                onclick={() => (dialog = { story: sg.story })}
+                title="#{sg.story.number} {sg.story.title} · {formatHours(sg.hours)}{it?.pinned ? ' · date choisie' : ' · placée automatiquement'}{wait.length ? ` · attend ${wait.map((w) => `#${w.number}`).join(', ')}` : ''}">
+                <span class="btop">
+                  <span class="num">#{sg.story.number}</span>
+                  {#if sg.story.category}<i class="dot" style:background={color(sg.story.category)}></i>{/if}
+                  <span class="bh">{formatHours(sg.hours)}{sg.continued ? " · suite" : ""}</span>
+                  {#if it?.pinned}<Icon name="pin" size={11} />{/if}
+                  {#if wait.length}<Icon name="lock" size={11} />{/if}
+                  {#if it?.tooEarly}<span class="late" title="Date avant la fin d'une story dont elle dépend"><Icon name="circle-alert" size={11} /></span>{/if}
+                </span>
+                <span class="btitle">{sg.story.title}</span>
               </button>
-            </div>
-          {/each}
+            {/each}
+          </div>
         </div>
-      </div>
+      {/each}
     </div>
     <p class="legend">
       <span><i class="lg" style:background="var(--error)"></i>Must</span>
       <span><i class="lg" style:background="var(--warn)"></i>Should</span>
       <span><i class="lg" style:background="var(--accent)"></i>Could</span>
-      <span><i class="lg guess"></i>non estimée (1 jour de projet par défaut)</span>
+      <span><Icon name="pin" size={11} /> date choisie (sinon placée automatiquement)</span>
+      <span><i class="lg guess"></i>non estimée (compte 1 h)</span>
       <span><Icon name="lock" size={11} /> attend une autre story</span>
-      <span><i class="lg" style:background="var(--error)" style:height="12px" style:width="6px"></i>jour trop chargé</span>
     </p>
   {/if}
 
@@ -458,7 +479,7 @@
   }
   .chip span { font: 11px var(--mono); opacity: 0.8; }
   .chip.on { color: var(--text); border-color: var(--accent); background: var(--accent-faint); }
-  .chip i, .cat i, .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .chip i, .cat i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
   .cat { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; white-space: nowrap; }
 
   /* selection */
@@ -486,7 +507,7 @@
   .table-wrap { border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
   table { width: 100%; min-width: 1500px; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
   .w-check { width: 48px; } .w-rank { width: 70px; } .w-cat { width: 150px; } .w-story { width: auto; }
-  .w-sel { width: 175px; } .w-deps { width: 140px; } .w-when { width: 130px; }
+  .w-sel { width: 175px; } .w-deps { width: 140px; } .w-when { width: 170px; }
   th {
     text-align: left; font-weight: 600; font-size: 12px; color: var(--text-muted);
     padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--popup); white-space: nowrap;
@@ -515,59 +536,60 @@
   }
   .add input:focus { border-color: var(--accent); }
 
-  /* timeline */
-  .zoom { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-bottom: 8px; }
+  /* planning by day */
+  .zoom { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
   .zoom button {
     display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border-radius: 7px;
     background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 16px;
   }
   .zoom button:disabled { opacity: 0.35; cursor: default; }
-  .timeline { display: flex; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
-  .labels { flex: 0 0 320px; width: 320px; min-width: 0; overflow: hidden; border-right: 1px solid var(--border); background: var(--panel-bg); z-index: 1; }
-  .lh { height: 58px; border-bottom: 1px solid var(--border); }
-  .lmeter, .meter { height: 34px; }
-  .lmeter { display: flex; align-items: center; padding: 0 14px; font-size: 12px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
-  .lrow {
-    display: flex; align-items: center; gap: 9px; width: 100%; height: 48px; padding: 0 12px; text-align: left;
-    background: none; border: none; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); color: var(--text);
+  .board { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; align-items: stretch; }
+  .dcol {
+    flex: 0 0 var(--col); display: flex; flex-direction: column; min-height: 320px;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--surface); transition: border-color 120ms, background 120ms;
   }
-  .lrow:hover .lt { color: var(--accent); }
-  .rank {
-    display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
-    background: var(--accent-soft); color: var(--accent); font: 12px var(--mono);
+  .dcol.today { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
+  .dcol.past { opacity: 0.7; }
+  .dcol.over { border-color: color-mix(in srgb, var(--error) 60%, var(--border)); }
+  .dcol.drop { border-color: var(--accent); background: var(--accent-faint); }
+  .dhead { display: flex; align-items: baseline; gap: 6px; padding: 10px 12px 4px; }
+  .dhead .wd { font-size: 12px; color: var(--text-muted); text-transform: capitalize; }
+  .dhead .dn { font: 600 18px var(--mono); }
+  .dhead .mon { font-size: 12px; color: var(--text-muted); }
+  .today .dhead .dn { color: var(--accent); }
+  .dmeter { display: flex; align-items: center; gap: 8px; padding: 2px 12px 10px; border-bottom: 1px solid var(--border); }
+  .track { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-strong); overflow: hidden; }
+  .fill { display: block; height: 100%; border-radius: inherit; background: var(--ok); transition: width 300ms var(--ease); }
+  .over .fill { background: var(--error); }
+  .dh { font: 11px var(--mono); color: var(--text-muted); white-space: nowrap; }
+  .over .dh { color: var(--error); }
+  .dstack { display: flex; flex-direction: column; gap: 6px; padding: 8px; flex: 1; }
+  .block {
+    display: flex; flex-direction: column; gap: 3px; padding: 7px 9px; text-align: left; cursor: grab;
+    border-radius: 9px; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); border-left-width: 4px;
+    background: color-mix(in srgb, var(--c) 18%, var(--panel)); color: var(--text); overflow: hidden;
   }
-  .lt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-  .scroll { flex: 1; overflow-x: auto; overflow-y: hidden; }
-  .grid { position: relative; }
-  .days { display: flex; height: 58px; border-bottom: 1px solid var(--border); }
-  .day {
-    flex: 0 0 var(--day-w); display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-    padding: 5px 0; font-size: 12px; color: var(--text-muted);
-  }
-  .day .mon { height: 14px; font-size: 11px; color: var(--text); white-space: nowrap; }
-  .day .dn { font: 13px var(--mono); color: var(--text); }
-  .day.today .dn { color: var(--accent); font-weight: 700; }
-  .monday { box-shadow: inset 1px 0 0 var(--border); }
-  .meter { display: flex; border-bottom: 1px solid var(--border); }
-  .mcell { flex: 0 0 var(--day-w); display: flex; align-items: flex-end; justify-content: center; padding: 5px 10px; }
-  .mcell span { display: block; width: 100%; border-radius: 3px 3px 0 0; transition: height 300ms var(--ease); }
-  .row { position: relative; display: flex; height: 48px; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); }
-  .cell { flex: 0 0 var(--day-w); }
-  .cell.today { background: var(--accent-faint); }
-  .bar {
-    position: absolute; top: 9px; height: 30px; display: flex; align-items: center; gap: 5px; padding: 0 10px;
-    border-radius: 8px; border: 1px solid color-mix(in srgb, var(--c) 70%, transparent);
-    background: color-mix(in srgb, var(--c) 30%, var(--panel));
-    color: var(--text); font-size: 12px; white-space: nowrap; overflow: hidden;
-  }
-  .bar .bt { overflow: hidden; text-overflow: ellipsis; }
-  .bar:hover { background: color-mix(in srgb, var(--c) 45%, var(--panel)); }
-  .bar.guess { border-style: dashed; background: repeating-linear-gradient(45deg, var(--surface), var(--surface) 5px, transparent 5px, transparent 10px); }
-  .bar.doing { box-shadow: 0 0 0 2px var(--accent); }
+  .block:hover { background: color-mix(in srgb, var(--c) 30%, var(--panel)); }
+  .block:active { cursor: grabbing; }
+  .block.guess { border-style: dashed; border-left-style: solid; }
+  .block.cont { opacity: 0.8; border-top-left-radius: 3px; border-top-right-radius: 3px; }
+  .block.doing { box-shadow: 0 0 0 2px var(--accent); }
+  .btop { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); }
+  .btop .bh { margin-left: auto; font-family: var(--mono); }
+  .btitle { font-size: 13px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .late { color: var(--error); display: inline-flex; }
   .legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 2px 0; font-size: 12px; color: var(--text-muted); }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .lg { display: inline-block; width: 14px; height: 8px; border-radius: 3px; }
   .lg.guess { border: 1px dashed var(--text-muted); }
+  .date {
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px;
+    color: var(--text); font: inherit; font-size: 13px; outline: none; color-scheme: inherit;
+  }
+  .date.auto { color: var(--text-muted); }
+  .date:focus { border-color: var(--accent); }
+  .c-when .small { display: block; margin-top: 3px; }
 
   .done-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .done-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 9px; background: var(--surface); }
