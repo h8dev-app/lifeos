@@ -235,6 +235,16 @@ input, textarea { transition: border-color var(--dur-fast) var(--ease), box-shad
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
+/*
+ * Panels that scroll their own content: pseudo-elements would scroll with it
+ * (a rim and a highlight drifting over the content), so the rim is drawn
+ * with inset shadows instead.
+ */
+:root[data-style="glass"] .glass.scrolls::before,
+:root[data-style="glass"] .glass.scrolls::after { display: none; }
+:root[data-style="glass"] .glass.scrolls {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, calc(var(--g-rim) * 0.6)), inset 0 0 0 1px rgba(255, 255, 255, 0.07), var(--g-depth);
+}
 /* Highlight under the pointer (behind the content). */
 :root[data-style="glass"] .glass::after {
   content: "";

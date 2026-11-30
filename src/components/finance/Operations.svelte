@@ -119,7 +119,7 @@
   </div>
 {/if}
 
-<div class="table glass">
+<div class="table glass scrolls">
   {#if filtered.length}
     <table>
       <thead>

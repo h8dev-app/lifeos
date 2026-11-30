@@ -19,11 +19,14 @@ export interface Palette {
   accent: string;
 }
 
-export type ThemeId = "graphite" | "nuit" | "foret" | "clair" | "sable";
+/** Illustrated backgrounds of the ambiances (components/scenes). */
+export type SceneId = "plage" | "palmiers" | "soleil" | "sousbois" | "sapins" | "minuit" | "neon" | "cite";
+
+export type ThemeId = "graphite" | "nuit" | "foret" | "clair" | "sable" | SceneId;
 export type ThemeChoice = ThemeId | "auto";
 export type AccentId = "theme" | "bleu" | "violet" | "vert" | "orange" | "rose" | "gris";
 
-export const THEMES: Record<ThemeId, { label: string } & Palette> = {
+export const THEMES: Record<ThemeId, { label: string; scene?: SceneId } & Palette> = {
   graphite: {
     label: "Graphite", dark: true, veil: "#0e0f11", panel: "#18191c", popup: "#1f2024",
     text: "#ececef", muted: "#9a9ca3", border: "rgba(255, 255, 255, 0.09)", accent: "#7c9cff",
@@ -44,9 +47,60 @@ export const THEMES: Record<ThemeId, { label: string } & Palette> = {
     label: "Sable", dark: false, veil: "#f1ece4", panel: "#fbf8f3", popup: "#fffdf9",
     text: "#2a2520", muted: "#85796b", border: "rgba(60, 40, 20, 0.11)", accent: "#c0703f",
   },
+  // Ambiances: colours + an illustrated background (shown with "Décor de l'ambiance").
+  plage: {
+    label: "Plage", scene: "plage", dark: false, veil: "#e6f4f3", panel: "#fbfefe", popup: "#ffffff",
+    text: "#10302f", muted: "#587573", border: "rgba(10, 70, 70, 0.13)", accent: "#0b8580",
+  },
+  palmiers: {
+    label: "Palmiers", scene: "palmiers", dark: true, veil: "#1a0f1c", panel: "#25152b", popup: "#2d1a34",
+    text: "#fbe9f1", muted: "#c49cb2", border: "rgba(255, 190, 220, 0.13)", accent: "#ff9a5c",
+  },
+  soleil: {
+    label: "Plein soleil", scene: "soleil", dark: false, veil: "#fff5d9", panel: "#fffdf6", popup: "#fffefb",
+    text: "#36290a", muted: "#857248", border: "rgba(120, 90, 10, 0.15)", accent: "#b25f00",
+  },
+  sousbois: {
+    label: "Forêt", scene: "sousbois", dark: true, veil: "#0a130e", panel: "#121f18", popup: "#18281f",
+    text: "#e3f1e7", muted: "#8cb099", border: "rgba(170, 255, 200, 0.11)", accent: "#7bd389",
+  },
+  sapins: {
+    label: "Sapins", scene: "sapins", dark: true, veil: "#0c1626", panel: "#142238", popup: "#1a2b45",
+    text: "#eaf2ff", muted: "#9fb2cf", border: "rgba(190, 215, 255, 0.13)", accent: "#8ec5ff",
+  },
+  minuit: {
+    label: "Minuit", scene: "minuit", dark: true, veil: "#000000", panel: "#09090b", popup: "#111114",
+    text: "#e4e4e9", muted: "#83838d", border: "rgba(255, 255, 255, 0.08)", accent: "#a395ff",
+  },
+  neon: {
+    label: "Futuriste", scene: "neon", dark: true, veil: "#0c0517", panel: "#160b26", popup: "#1d0f33",
+    text: "#f4eaff", muted: "#ab95cb", border: "rgba(255, 90, 220, 0.18)", accent: "#ff5ad1",
+  },
+  cite: {
+    label: "Cité du futur", scene: "cite", dark: false, veil: "#eef0ff", panel: "#ffffff", popup: "#ffffff",
+    text: "#221a49", muted: "#69639a", border: "rgba(60, 40, 160, 0.13)", accent: "#6a4cf2",
+  },
 };
 
 export const THEME_CHOICES: ThemeChoice[] = ["auto", "graphite", "nuit", "foret", "clair", "sable"];
+export const AMBIANCE_CHOICES: SceneId[] = ["plage", "palmiers", "soleil", "sousbois", "sapins", "minuit", "neon", "cite"];
+
+/** The illustrated background of a theme choice, if it has one. */
+export function sceneOf(choice: string): SceneId | null {
+  return isThemeId(choice) ? (THEMES[choice].scene ?? null) : null;
+}
+
+export type BackgroundMode = "wallpaper" | "transparent" | "scene";
+
+/**
+ * What is really shown behind the panels: the scene needs a theme that has
+ * one (otherwise the wallpaper); only "transparent" lets the desktop through.
+ */
+export function effectiveBackground(mode: string, choice: string): BackgroundMode {
+  if (mode === "transparent") return "transparent";
+  if (mode === "scene" && sceneOf(choice)) return "scene";
+  return "wallpaper";
+}
 
 /** Accent colors, one shade for dark themes and one for light themes (contrast). */
 export const ACCENTS: Record<Exclude<AccentId, "theme">, { label: string; dark: string; light: string }> = {
@@ -107,8 +161,10 @@ export interface Appearance {
   style: string;
   theme: string;
   accent: string;
-  backgroundMode: "wallpaper" | "transparent";
+  backgroundMode: BackgroundMode;
   overlayOpacity: number;
+  /** Veil over an ambiance's scene (kept apart from the desktop veil). */
+  sceneDim: number;
   panelOpacity: number;
   glassBlur: number;
 }
@@ -156,13 +212,20 @@ export function applyAppearance(s: Partial<Appearance>): void {
       });
     }
   }
-  if (s.backgroundMode !== undefined) {
-    const transparent = s.backgroundMode === "transparent";
-    root.dataset.bg = transparent ? "transparent" : "wallpaper";
+  // Screen widgets never set a background mode: they keep their own window.
+  if (current.backgroundMode !== undefined && (s.backgroundMode !== undefined || s.theme !== undefined)) {
+    const bg = effectiveBackground(current.backgroundMode ?? "transparent", current.theme ?? "auto");
+    const changed = root.dataset.bg !== bg;
+    root.dataset.bg = bg;
     // Rust picks full screen or maximized window (Wayland hides what is under full screen windows).
-    invoke("overlay_set_transparent", { transparent }).catch((e) => console.error("overlay mode", e));
+    if (changed || s.backgroundMode !== undefined) {
+      invoke("overlay_set_transparent", { transparent: bg === "transparent" }).catch((e) => console.error("overlay mode", e));
+    }
   }
-  if (s.overlayOpacity !== undefined) root.style.setProperty("--overlay-tint", pct(clamp(s.overlayOpacity, 0, 0.95)));
+  if (s.overlayOpacity !== undefined || s.sceneDim !== undefined || s.backgroundMode !== undefined || s.theme !== undefined) {
+    const tint = root.dataset.bg === "scene" ? current.sceneDim ?? 0.15 : current.overlayOpacity ?? 0.3;
+    root.style.setProperty("--overlay-tint", pct(clamp(tint, 0, 0.95)));
+  }
   if (s.panelOpacity !== undefined) root.style.setProperty("--panel-opacity", pct(clamp(s.panelOpacity, 0, 1)));
   if (s.glassBlur !== undefined) root.style.setProperty("--glass-blur", `${clamp(s.glassBlur, 0, 40)}px`);
 }

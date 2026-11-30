@@ -145,7 +145,7 @@
 </script>
 
 <div class="notes">
-  <aside class="glass">
+  <aside class="glass scrolls">
     <button class="new" onclick={() => (creating = true)}><Icon name="plus" size={15} /> Nouvelle note</button>
     <input class="search" placeholder="Rechercher dans les notes…" bind:value={search} aria-label="Rechercher" />
 
@@ -191,7 +191,7 @@
     </nav>
   </aside>
 
-  <main class="glass">
+  <main class="glass scrolls">
     {#if open}
       {#key open.id}
         <NoteEditor note={open} {folders} {onsaved}

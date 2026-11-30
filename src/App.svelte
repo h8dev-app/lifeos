@@ -45,11 +45,17 @@
   import { entryToast } from "./lib/format";
   import { formatDay, parseDateWord, today } from "./lib/dates";
   import { parseTabs } from "./lib/ui/tabs";
+  import Scene from "./components/scenes/Scene.svelte";
+  import { effectiveBackground, sceneOf } from "./lib/theme";
   import { addTxn, ensureFinCategory, listFinCategories } from "./lib/db/finance";
   import { parseMoneyArgs } from "./lib/finance/command";
   import { formatEuros, type TxnKind } from "./lib/finance/finance";
 
   let bar: CommandBar;
+  /** Illustrated background of the ambiance, when "Décor de l'ambiance" is chosen. */
+  const scene = $derived(
+    effectiveBackground(app.settings.backgroundMode, app.settings.theme) === "scene" ? sceneOf(app.settings.theme) : null,
+  );
   const commands = $derived(allCommands(app.categories));
   const tokenData = $derived({
     taskCategories: app.taskCategories.map((c) => c.name),
@@ -387,7 +393,9 @@
     onclose={() => { app.help = null; bar.focus(); }} />
 {/if}
 
-<div class="bg" aria-hidden="true"></div>
+<div class="bg" aria-hidden="true">
+  {#if scene}<Scene id={scene} />{/if}
+</div>
 <main>
   <Nav />
   <div class="content">
@@ -443,6 +451,8 @@
   }
   /* Transparent mode: no wallpaper, the windows behind LifeOS show through the veil. */
   :global(:root[data-bg="transparent"]) .bg { background: none; }
+  /* Ambiance: its scene (drawn inside .bg), under the veil. */
+  :global(:root[data-bg="scene"]) .bg { background: var(--veil); }
   .bg::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--veil) var(--overlay-tint), transparent); }
   /* The view is one layer: nothing inside it (home blocks, panels) can cover the nav or the footer. */
   .content { flex: 1; overflow: hidden; min-height: 0; display: flex; flex-direction: column; isolation: isolate; }

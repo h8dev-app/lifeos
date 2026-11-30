@@ -25,8 +25,10 @@ export interface Settings {
   theme: string;
   /** Accent color (theme.ts), "theme" = the theme's own. */
   accent: string;
-  /** What is behind the panels: the wallpaper, or the real windows (transparent). */
-  backgroundMode: "wallpaper" | "transparent";
+  /** What is behind the panels: the wallpaper, the real windows (transparent), or the ambiance's scene. */
+  backgroundMode: "wallpaper" | "transparent" | "scene";
+  /** Veil over an ambiance's scene, 0 to 0.95. */
+  sceneDim: number;
   /** Panel opacity, 0 (see-through) to 1 (opaque). */
   panelOpacity: number;
   /** Blur behind panels, in pixels (visible in wallpaper mode only). */
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "graphite",
   accent: "theme",
   backgroundMode: "transparent",
+  sceneDim: 0.15,
   panelOpacity: 0.94,
   glassBlur: 0,
 };

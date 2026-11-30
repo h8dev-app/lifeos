@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
+  import Scene from "../components/scenes/Scene.svelte";
   import type { IconName } from "../lib/ui/iconNames";
   import { onMount } from "svelte";
   import { app, guard, reloadSettings, runGithubSync, say, toggleScreenWidget } from "../lib/app.svelte";
@@ -9,7 +10,8 @@
   import { formatWhen } from "../lib/clock";
   import { saveSetting, type ProviderId, type Settings } from "../lib/settings";
   import {
-    ACCENT_CHOICES, ACCENTS, applyAppearance, paletteOf, resolveTheme, STYLE_PRESETS, THEME_CHOICES, THEMES, type UiStyle,
+    ACCENT_CHOICES, ACCENTS, AMBIANCE_CHOICES, applyAppearance, effectiveBackground, paletteOf, resolveTheme, sceneOf, STYLE_PRESETS,
+    THEME_CHOICES, THEMES, type SceneId, type UiStyle,
   } from "../lib/theme";
   import { deleteSecret, secretExists, setSecret, type SecretName } from "../lib/secrets";
   import { getProvider } from "../lib/ai/registry";
@@ -86,6 +88,21 @@
     refreshStatus();
   }
 
+  /** An ambiance: its colours and its scene behind LifeOS. */
+  async function pickAmbiance(id: SceneId) {
+    await guard(async () => { await saveSetting("theme", id); await saveSetting("backgroundMode", "scene"); });
+    await reloadSettings();
+  }
+  /** Plain colours: leave the scene (it belongs to the ambiances). */
+  async function pickColours(id: string) {
+    await guard(async () => {
+      await saveSetting("theme", id);
+      if (app.settings.backgroundMode === "scene") await saveSetting("backgroundMode", "transparent");
+    });
+    await reloadSettings();
+  }
+  const bgNow = $derived(effectiveBackground(app.settings.backgroundMode, app.settings.theme));
+
   async function saveKey(name: SecretName) {
     const value = (keyInput[name] ?? "").trim();
     if (!value) return;
@@ -136,14 +153,14 @@
 </script>
 
 <div class="settings">
-<nav class="side glass" aria-label="Sections des réglages">
+<nav class="side glass scrolls" aria-label="Sections des réglages">
   {#each SECTIONS as sct (sct.id)}
     <button class:on={current === sct.id} aria-current={current === sct.id ? "true" : undefined} onclick={() => go(sct.id)}>
       <Icon name={sct.icon} size={15} /> {sct.label}
     </button>
   {/each}
 </nav>
-<section class="glass" bind:this={scroller} onscroll={spy}>
+<section class="glass scrolls" bind:this={scroller} onscroll={spy}>
 <div class="inner">
   <h2 id="set-apparence">Apparence</h2>
   <p class="label">Style</p>
@@ -163,12 +180,12 @@
     {/each}
   </div>
 
-  <p class="label">Thème</p>
-  <div class="themes" role="radiogroup" aria-label="Thème">
+  <p class="label">Couleurs</p>
+  <div class="themes" role="radiogroup" aria-label="Couleurs">
     {#each THEME_CHOICES as id (id)}
       {@const p = id === "auto" ? null : paletteOf(id, app.settings.accent)}
       <button role="radio" aria-checked={app.settings.theme === id} class="theme" class:on={app.settings.theme === id}
-        onclick={() => set("theme", id)}>
+        onclick={() => pickColours(id)}>
         {#if p}
           <span class="swatch" style:background={p.veil}>
             <span class="mini" style:background={p.panel} style:border-color={p.border}>
@@ -192,6 +209,21 @@
     {/each}
   </div>
 
+  <p class="label">Ambiances <small>(couleurs + décor illustré)</small></p>
+  <div class="ambiances" role="radiogroup" aria-label="Ambiances">
+    {#each AMBIANCE_CHOICES as id (id)}
+      {@const p = paletteOf(id, app.settings.accent)}
+      <button role="radio" aria-checked={app.settings.theme === id} class="amb" class:on={app.settings.theme === id} onclick={() => pickAmbiance(id)}>
+        <span class="amb-prev"><Scene {id} still />
+          <span class="mini" style:background={p.panel} style:border-color={p.border}>
+            <span class="line" style:background={p.text}></span><span class="dot" style:background={p.accent}></span>
+          </span>
+        </span>
+        <span class="tname">{THEMES[id].label}</span>
+      </button>
+    {/each}
+  </div>
+
   <p class="label">Couleur d'accent</p>
   <div class="accents" role="radiogroup" aria-label="Couleur d'accent">
     {#each ACCENT_CHOICES as id (id)}
@@ -208,6 +240,7 @@
     {#each [
       { id: "transparent", label: "Transparent", hint: "Tes fenêtres ouvertes restent visibles, comme sous un calque" },
       { id: "wallpaper", label: "Fond d'écran", hint: "Ton fond d'écran, plein écran (le flou des panneaux n'agit que dans ce mode)" },
+      ...(sceneOf(app.settings.theme) ? [{ id: "scene" as const, label: "Décor de l'ambiance", hint: `L'illustration « ${THEMES[sceneOf(app.settings.theme)!].label} », animée, plein écran` }] : []),
     ] as const as m (m.id)}
       <label class:active={app.settings.backgroundMode === m.id}>
         <input type="radio" name="bgmode" checked={app.settings.backgroundMode === m.id}
@@ -219,10 +252,18 @@
   <div class="grid sliders">
     <label for="opacity">Voile</label>
     <div class="range">
-      <input id="opacity" type="range" min="0" max="0.95" step="0.05" value={app.settings.overlayOpacity}
-        oninput={(e) => applyAppearance({ overlayOpacity: Number(e.currentTarget.value) })}
-        onchange={(e) => set("overlayOpacity", Number(e.currentTarget.value))} />
-      <span>{Math.round(app.settings.overlayOpacity * 100)} %</span>
+      {#if bgNow === "scene"}
+        <!-- The scene keeps its own veil (the desktop one is usually much darker). -->
+        <input id="opacity" type="range" min="0" max="0.95" step="0.05" value={app.settings.sceneDim}
+          oninput={(e) => applyAppearance({ sceneDim: Number(e.currentTarget.value) })}
+          onchange={(e) => set("sceneDim", Number(e.currentTarget.value))} />
+        <span>{Math.round(app.settings.sceneDim * 100)} %</span>
+      {:else}
+        <input id="opacity" type="range" min="0" max="0.95" step="0.05" value={app.settings.overlayOpacity}
+          oninput={(e) => applyAppearance({ overlayOpacity: Number(e.currentTarget.value) })}
+          onchange={(e) => set("overlayOpacity", Number(e.currentTarget.value))} />
+        <span>{Math.round(app.settings.overlayOpacity * 100)} %</span>
+      {/if}
     </div>
     <label for="panels">Panneaux</label>
     <div class="range">
@@ -417,6 +458,16 @@
   .line.short { width: 45%; }
   .dot { position: absolute; right: 7px; bottom: 7px; width: 9px; height: 9px; border-radius: 50%; }
   .tname { font-size: 12px; }
+  .label small { font-size: 12px; opacity: 0.8; }
+  .ambiances { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .amb {
+    display: flex; flex-direction: column; gap: 6px; padding: 6px; background: none;
+    border: 1px solid var(--border); border-radius: 12px; color: var(--text-muted);
+  }
+  .amb:hover { border-color: var(--text-muted); transform: translateY(-2px); }
+  .amb.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
+  .amb-prev { position: relative; display: block; height: 84px; border-radius: 8px; overflow: hidden; }
+  .amb-prev .mini { position: absolute; left: 10px; top: 10px; width: 46%; height: 34px; padding: 7px; gap: 4px; }
 
   .accents { display: flex; gap: 10px; flex-wrap: wrap; }
   .accent { padding: 3px; border-radius: 50%; border: 1px solid transparent; background: none; }

@@ -296,7 +296,7 @@
       </div>
     </div>
   {:else}
-    <div class="month glass anim-fade">
+    <div class="month glass scrolls anim-fade">
       {#each DAY_NAMES as n (n)}<div class="mname">{n}</div>{/each}
       {#each month as row, w (w)}
         {#each row as d (d)}

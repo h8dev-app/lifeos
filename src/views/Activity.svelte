@@ -62,7 +62,7 @@
   {/if}
 
   <div class="grid">
-    <div class="card glass">
+    <div class="card glass scrolls">
       <h3>Temps actif {#if aw?.ok}<span class="accent">{formatSeconds(total)}</span>{/if}</h3>
       {#if aw?.ok && !aw.hasAfk}<p class="muted small">Pas de détection d'inactivité : tout le temps de fenêtre est compté.</p>{/if}
       {#if aw?.ok && totals.length === 0}<p class="muted">Aucune activité enregistrée ce jour-là.</p>{/if}
@@ -86,7 +86,7 @@
       </ul>
     </div>
 
-    <div class="card glass">
+    <div class="card glass scrolls">
       <h3>Fil de la journée</h3>
       {#if loading && timeline.length === 0}<p class="muted">Chargement…</p>
       {:else if timeline.length === 0}<p class="muted">Rien pour ce jour.</p>{/if}
