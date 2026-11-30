@@ -13,6 +13,7 @@
   import Activity from "./views/Activity.svelte";
   import Claude from "./views/Claude.svelte";
   import Agenda from "./views/Agenda.svelte";
+  import Finance from "./views/Finance.svelte";
   import HelpDialog from "./components/HelpDialog.svelte";
   import { allCommands } from "./lib/commands/registry";
   import { checkReminders, REMINDER_INTERVAL_MS } from "./lib/agenda/reminders";
@@ -42,8 +43,11 @@
   import { parseCatArgs, parseInput } from "./lib/parsing/slash";
   import { parseTaskArgs } from "./lib/parsing/task";
   import { entryToast } from "./lib/format";
-  import { formatDay, parseDateWord } from "./lib/dates";
+  import { formatDay, parseDateWord, today } from "./lib/dates";
   import { parseTabs } from "./lib/ui/tabs";
+  import { addTxn, ensureFinCategory, listFinCategories } from "./lib/db/finance";
+  import { parseMoneyArgs } from "./lib/finance/command";
+  import { formatEuros, type TxnKind } from "./lib/finance/finance";
 
   let bar: CommandBar;
   const commands = $derived(allCommands(app.categories));
@@ -51,6 +55,7 @@
     taskCategories: app.taskCategories.map((c) => c.name),
     noteFolders: app.noteFolders,
     projects: app.projects.map((p) => ({ slug: p.slug, name: p.name })),
+    financeCategories: app.financeCategories,
   });
 
   async function handle(text: string): Promise<boolean> {
@@ -72,6 +77,9 @@
             case "projet":
             case "projets": return handleProject(r.args);
             case "rdv": return handleEvent(r.args, "event");
+            case "depense": return handleMoney(r.args, "expense");
+            case "revenu": return handleMoney(r.args, "income");
+            case "virement": return handleMoney(r.args, "transfer");
             case "memo": return handleEvent(r.args, "memo");
             case "help":
             case "aide":
@@ -87,6 +95,22 @@
       }
     });
     return ok ?? false;
+  }
+
+  /** `/depense 12,50 courses #Alimentation @hier`, `/revenu …`, `/virement 200 Livret A`. */
+  async function handleMoney(args: string, kind: TxnKind): Promise<boolean> {
+    const r = parseMoneyArgs(args);
+    if ("error" in r) { say(r.error, "error"); return false; }
+    let categoryId: string | null = null;
+    let label = r.label;
+    if (r.category && kind !== "transfer") categoryId = await ensureFinCategory(r.category, kind);
+    // A transfer has no category: "#Livret_A" is where it went.
+    if (r.category && kind === "transfer" && !label) label = r.category;
+    await addTxn({ kind, amountCents: r.amountCents, day: r.day, label, categoryId, note: null });
+    app.financeVersion++;
+    const what = kind === "expense" ? "Dépense" : kind === "income" ? "Revenu" : "Virement";
+    say(`${what} notée : ${formatEuros(r.amountCents)}${label ? ` · ${label}` : ""}${r.category && kind !== "transfer" ? ` (${r.category})` : ""}${r.day !== today() ? ` · ${formatDay(r.day)}` : ""}`, "ok");
+    return true;
   }
 
   /** Free text → AI → preview. Saved only after confirmation. */
@@ -299,7 +323,7 @@
       // First Escape cancels an AI proposal, the next one closes the overlay.
       if (app.pending) cancelPending();
       else if (e.shiftKey || !consumeEscape()) closeOverlay();
-    } else if ((e.ctrlKey || e.metaKey) && ["1", "2", "3", "4", "5", "6", "7", "8"].includes(e.key)) {
+    } else if ((e.ctrlKey || e.metaKey) && ["1", "2", "3", "4", "5", "6", "7", "8", "9"].includes(e.key)) {
       e.preventDefault();
       const v = VIEWS[Number(e.key) - 1];
       if (v) app.view = v;
@@ -336,6 +360,7 @@
     });
     const animations = setupOverlayAnimation();
     loadBlocks().catch((e) => console.error("home blocks", e));
+    listFinCategories().then((c) => (app.financeCategories = c.map((x) => x.name))).catch(() => {});
     restoreScreenWidgets().catch((e) => console.error("widgets", e));
     // A screen widget asked to open LifeOS on its view.
     const unView = listen<View>("overlay://view", (e) => (app.view = e.payload));
@@ -374,6 +399,7 @@
           {:else if app.view === "tasks"}<Tasks />
           {:else if app.view === "projects"}<Projects />
           {:else if app.view === "agenda"}<Agenda />
+          {:else if app.view === "finance"}<Finance />
           {:else if app.view === "notes"}<Notes />
           {:else if app.view === "activity"}<Activity />
           {:else if app.view === "settings"}<Settings />{/if}

@@ -75,6 +75,41 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     examples: ["/projet LifeOS", "/projet Rénovation cuisine @31/12", "/projet"],
   },
   {
+    name: "depense", aliases: ["dépense"], group: "Saisir", icon: "wallet",
+    summary: "Noter une dépense (onglet Finance)",
+    syntax: "/depense <montant> [libellé] [#catégorie] [@date]",
+    params: [
+      { token: "<montant>", desc: "12, 12,50, 12,50€" },
+      { token: "[libellé]", desc: "ce que c'était, ex. courses Carrefour" },
+      { token: "#catégorie", prefix: "#", desc: "catégorie de dépense (créée si besoin, _ = espace)" },
+      { ...DATE, desc: "@hier, @avant-hier, @lundi (le dernier), @28/11 (sinon aujourd'hui)" },
+    ],
+    examples: ["/depense 12,50 courses #Alimentation", "/depense 9,90 ciné #Loisirs @hier"],
+  },
+  {
+    name: "revenu", group: "Saisir", icon: "arrow-down-left",
+    summary: "Noter un revenu ponctuel (onglet Finance)",
+    syntax: "/revenu <montant> [libellé] [#catégorie] [@date]",
+    params: [
+      { token: "<montant>", desc: "ex. 150 ou 49,90€" },
+      { token: "[libellé]", desc: "d'où il vient, ex. vente Vinted" },
+      { token: "#catégorie", prefix: "#", desc: "catégorie de revenu (créée si besoin)" },
+      { ...DATE, desc: "@hier, @lundi (le dernier), @28/11 (sinon aujourd'hui)" },
+    ],
+    examples: ["/revenu 35 vente Vinted", "/revenu 150 #Aides_et_bourses @lundi"],
+  },
+  {
+    name: "virement", group: "Saisir", icon: "arrow-left-right",
+    summary: "Noter un virement effectué (épargne, autre compte)",
+    syntax: "/virement <montant> [vers] [@date]",
+    params: [
+      { token: "<montant>", desc: "ex. 200" },
+      { token: "[vers]", desc: "destination, ex. Livret A" },
+      { ...DATE, desc: "@hier, @lundi (le dernier), @28/11 (sinon aujourd'hui)" },
+    ],
+    examples: ["/virement 200 Livret A", "/virement 50 compte commun @hier"],
+  },
+  {
     name: "note", group: "Organiser", icon: "notebook-pen", bare: true,
     summary: "Créer une note (ou ouvrir les notes sans argument)",
     syntax: "/note [titre] [#catégorie]",
@@ -218,7 +253,7 @@ const PRIORITY_WORDS: Suggestion[] = [
 export function tokenSuggestions(
   command: CommandDef | undefined,
   token: string,
-  data: { taskCategories: string[]; noteFolders: string[]; projects?: { slug: string; name: string }[] },
+  data: { taskCategories: string[]; noteFolders: string[]; projects?: { slug: string; name: string }[]; financeCategories?: string[] },
 ): Suggestion[] {
   if (!command || !token) return [];
   const prefix = token[0];
@@ -231,7 +266,9 @@ export function tokenSuggestions(
     return keep((data.projects ?? []).map((p) => ({ insert: `+${p.slug}`, label: `+${p.slug}`, hint: p.name })));
   }
   if (prefix === "#") {
-    const names = command.name === "note" ? data.noteFolders : data.taskCategories;
+    const names = command.name === "note" ? data.noteFolders
+      : command.name === "depense" || command.name === "revenu" ? data.financeCategories ?? []
+      : data.taskCategories;
     return keep(names.map((n) => ({ insert: `#${n.replace(/ /g, "_")}`, label: `#${n}` })));
   }
   return [];

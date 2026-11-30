@@ -69,6 +69,16 @@ import Flag from "@lucide/svelte/icons/flag";
 import GripHorizontal from "@lucide/svelte/icons/grip-horizontal";
 import Maximize2 from "@lucide/svelte/icons/maximize-2";
 import PictureInPicture2 from "@lucide/svelte/icons/picture-in-picture-2";
+import ArrowLeftRight from "@lucide/svelte/icons/arrow-left-right";
+import Repeat from "@lucide/svelte/icons/repeat";
+import ChartPie from "@lucide/svelte/icons/chart-pie";
+import PiggyBank from "@lucide/svelte/icons/piggy-bank";
+import Pencil from "@lucide/svelte/icons/pencil";
+import TrendingUp from "@lucide/svelte/icons/trending-up";
+import TrendingDown from "@lucide/svelte/icons/trending-down";
+import List from "@lucide/svelte/icons/list";
+import ArrowDownLeft from "@lucide/svelte/icons/arrow-down-left";
+import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const ICONS: Record<IconName, Component<any>> = {
@@ -140,4 +150,14 @@ export const ICONS: Record<IconName, Component<any>> = {
   "grip-horizontal": GripHorizontal,
   "maximize-2": Maximize2,
   "picture-in-picture-2": PictureInPicture2,
+  "arrow-left-right": ArrowLeftRight,
+  "repeat": Repeat,
+  "chart-pie": ChartPie,
+  "piggy-bank": PiggyBank,
+  "pencil": Pencil,
+  "trending-up": TrendingUp,
+  "trending-down": TrendingDown,
+  "list": List,
+  "arrow-down-left": ArrowDownLeft,
+  "arrow-up-right": ArrowUpRight,
 };

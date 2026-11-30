@@ -16,7 +16,7 @@
   }: {
     onsubmit?: (text: string) => boolean | Promise<boolean>;
     commands: CommandDef[];
-    tokenData: { taskCategories: string[]; noteFolders: string[]; projects: { slug: string; name: string }[] };
+    tokenData: { taskCategories: string[]; noteFolders: string[]; projects: { slug: string; name: string }[]; financeCategories: string[] };
     onhelp: () => void;
   } = $props();
 

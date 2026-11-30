@@ -21,7 +21,7 @@ import { applyAppearance } from "./theme";
 import { listMilestones, listProjects } from "./db/projects";
 import type { Milestone, Project } from "./projects/projects";
 
-export type View = "dashboard" | "tasks" | "projects" | "agenda" | "notes" | "activity" | "claude" | "settings";
+export type View = "dashboard" | "tasks" | "projects" | "agenda" | "finance" | "notes" | "activity" | "claude" | "settings";
 
 /** Entry proposed by the AI, waiting for the user's confirmation. */
 export interface PendingEntry {
@@ -47,6 +47,10 @@ export const app = $state({
   aiBusy: false,
   /** Bumped when agenda items change, so views reload. */
   agendaVersion: 0,
+  /** Bumped when finance operations change (commands), so the Finance view reloads. */
+  financeVersion: 0,
+  /** Finance categories (names), for #autocompletion of /depense, /revenu. */
+  financeCategories: [] as string[],
   /** Note categories (folders), for #autocompletion. */
   noteFolders: [] as string[],
   /** /help dialog: null = closed, "" = all commands, "tache" = that command. */

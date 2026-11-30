@@ -26,6 +26,11 @@
   --panel-opacity: 94%;
   --glass-blur: 0px;
 
+  /* Finance series (validated categorical slots; light-theme steps below). */
+  --fin-income: #00a888;
+  --fin-expense: #e76624;
+  --fin-transfer: #9887ef;
+
   /* Derived colors. */
   /* Item backgrounds: tinted panel color, readable even outside a panel. */
   --surface: color-mix(in srgb, var(--text) 6%, var(--panel-bg));
@@ -231,4 +236,10 @@ input, textarea { transition: border-color var(--dur-fast) var(--ease), box-shad
   border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(380px circle at var(--mx, 25%) var(--my, -30%), rgba(255, 255, 255, var(--g-spec)), transparent 65%);
+}
+
+:root[data-theme="light"] {
+  --fin-income: #00b894;
+  --fin-expense: #f47230;
+  --fin-transfer: #6a4ce2;
 }

@@ -30,7 +30,11 @@ const isValid = (y: number, m: number, d: number) => {
  * `auj`, `aujourdhui`, `demain`, `apres-demain`, `lundi`…`dimanche` (next one,
  * today included), `28/11` (this year, next year if past), `28/11/2026`, `2026-11-28`.
  */
-export function parseDateWord(word: string, now: Date = new Date()): string | null {
+/**
+ * `past`: for things that already happened (expenses): a weekday is the last
+ * one (or today), a date without year is this year's or last year's.
+ */
+export function parseDateWord(word: string, now: Date = new Date(), past = false): string | null {
   const w = word
     .toLowerCase()
     .normalize("NFD")
@@ -38,11 +42,13 @@ export function parseDateWord(word: string, now: Date = new Date()): string | nu
     .replace(/['’]/g, "");
   const t = today(now);
   if (w === "auj" || w === "aujourdhui") return t;
+  if (w === "hier") return addDays(t, -1);
+  if (w === "avant-hier" || w === "avanthier") return addDays(t, -2);
   if (w === "demain") return addDays(t, 1);
   if (w === "apres-demain" || w === "apresdemain") return addDays(t, 2);
 
   const wd = WEEKDAYS.indexOf(w);
-  if (wd !== -1) return addDays(t, (wd - now.getDay() + 7) % 7);
+  if (wd !== -1) return past ? addDays(t, -((now.getDay() - wd + 7) % 7)) : addDays(t, (wd - now.getDay() + 7) % 7);
 
   let m = w.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (m) return isValid(+m[1], +m[2], +m[3]) ? w : null;
@@ -53,7 +59,8 @@ export function parseDateWord(word: string, now: Date = new Date()): string | nu
     let y = m[3] ? +m[3] : now.getFullYear();
     if (!isValid(y, mo, d)) return null;
     let date = toLocalDate(new Date(y, mo - 1, d));
-    if (!m[3] && date < t) date = toLocalDate(new Date(++y, mo - 1, d));
+    if (!m[3] && !past && date < t) date = toLocalDate(new Date(++y, mo - 1, d));
+    if (!m[3] && past && date > t) date = toLocalDate(new Date(--y, mo - 1, d));
     return date;
   }
   return null;

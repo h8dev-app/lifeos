@@ -71,6 +71,16 @@ export const ICON_NAMES = [
   "grip-horizontal",
   "maximize-2",
   "picture-in-picture-2",
+  "arrow-left-right",
+  "repeat",
+  "chart-pie",
+  "piggy-bank",
+  "pencil",
+  "trending-up",
+  "trending-down",
+  "list",
+  "arrow-down-left",
+  "arrow-up-right",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
