@@ -10,6 +10,7 @@
 
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { portal } from "../lib/ui/portal";
   // Drop-down list drawn by the app. Native <select> lists are drawn by GTK on
   // Linux and ignore the app colors (white text on white), so we don't use them.
   let {
@@ -36,6 +37,16 @@
   let active = $state(0);
   let root: HTMLDivElement;
   let list: HTMLUListElement | undefined = $state();
+  /** Where the list goes (fixed, attached to <body>: never cut by a scrolling table or a panel). */
+  let place = $state({ top: 0, left: 0, width: 0, above: false });
+  const MENU_MAX = 260;
+
+  function measure() {
+    const r = root.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom;
+    const above = up ? r.top > 120 || below < r.top : below < MENU_MAX + 12 && r.top > below;
+    place = { top: above ? r.top - 4 : r.bottom + 4, left: Math.min(r.left, window.innerWidth - Math.max(r.width, 160) - 8), width: r.width, above };
+  }
 
   const current = $derived(options.find((o) => o.value === value));
   const shown = $derived(mode === "action" ? placeholder : (current?.label ?? placeholder));
@@ -43,6 +54,7 @@
   function toggle() {
     open = !open;
     if (open) {
+      measure();
       const i = options.findIndex((o) => o.value === value);
       active = i >= 0 ? i : options.findIndex((o) => !o.disabled);
       queueMicrotask(() => list?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }));
@@ -79,11 +91,18 @@
   }
 
   function onWindowClick(e: MouseEvent) {
-    if (open && !root.contains(e.target as Node)) open = false;
+    const t = e.target as Node;
+    if (open && !root.contains(t) && !list?.contains(t)) open = false;
+  }
+
+  // The list stays where it was opened: close it when the page scrolls or resizes.
+  function onScroll(e: Event) {
+    if (open && !list?.contains(e.target as Node)) open = false;
   }
 </script>
 
-<svelte:window onclick={onWindowClick} />
+<svelte:window onclick={onWindowClick} onresize={() => (open = false)} />
+<svelte:document onscrollcapture={onScroll} />
 
 <div class="select" bind:this={root}>
   <button type="button" class="trigger" class:placeholder={!current || mode === "action"}
@@ -93,7 +112,9 @@
     <span class="caret" aria-hidden="true"><Icon name="chevron-down" size={14} /></span>
   </button>
   {#if open}
-    <ul class="menu glass-strong anim-drop" class:up role="listbox" aria-label={label} bind:this={list}>
+    <ul class="menu glass-strong anim-drop" class:up={place.above} role="listbox" aria-label={label} bind:this={list} use:portal
+      style:left="{place.left}px" style:min-width="{place.width}px"
+      style:top={place.above ? "auto" : `${place.top}px`} style:bottom={place.above ? `${window.innerHeight - place.top}px` : "auto"}>
       {#each options as o, i (o.value)}
         <!-- Keyboard is handled on the button (arrows, Enter, Escape). -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -123,13 +144,12 @@
   .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .caret { color: var(--text-muted); font-size: 11px; }
   .menu {
-    position: absolute; top: calc(100% + 4px); left: 0; z-index: 30;
-    min-width: 100%; max-width: 320px; max-height: 260px; overflow: auto;
+    position: fixed; z-index: 60;
+    max-width: 340px; max-height: 260px; overflow: auto;
     margin: 0; padding: 4px; list-style: none;
     background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-rim), var(--glass-shadow); border: 1px solid var(--border); border-radius: 10px;
     box-shadow: var(--shadow);
   }
-  .menu.up { top: auto; bottom: calc(100% + 4px); }
   li {
     display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px;
     color: var(--text); cursor: pointer; white-space: nowrap; font-size: 14px;

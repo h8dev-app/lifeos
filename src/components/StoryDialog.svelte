@@ -6,13 +6,15 @@
   import { ESTIMATES, formatHours } from "../lib/projects/schedule";
   import type { StoryInput } from "../lib/db/stories";
   import {
-    dependents, STORY_PRIORITIES, STORY_STATUSES, wouldCreateCycle,
+    dependents, STORY_PRIORITIES, STORY_STATUSES, storyCategories, wouldCreateCycle,
     type Story, type StoryPriority, type StoryStatus,
   } from "../lib/projects/backlog";
 
   // Create or edit a user story. `story` null = creation.
-  let { story = null, all, onsave, ondelete, ontask, oncancel }: {
+  let { story = null, all, defaultCategory = null, onsave, ondelete, ontask, oncancel }: {
     story?: Story | null;
+    /** Category of a new story (the filter shown in the backlog). */
+    defaultCategory?: string | null;
     /** Every story of the project (dependencies). */
     all: Story[];
     onsave: (s: StoryInput) => void;
@@ -34,6 +36,12 @@
   let custom = $state(src?.estimateHours && !ESTIMATES.some((e) => e.hours === src.estimateHours) ? String(src.estimateHours) : "");
   let status = $state<StoryStatus>(src?.status ?? "todo");
   let deps = $state<string[]>(src ? [...src.dependsOn] : []);
+  const NEW = "__new__";
+  // svelte-ignore state_referenced_locally
+  let category = $state(src?.category ?? defaultCategory ?? "");
+  let newCategory = $state("");
+  // svelte-ignore state_referenced_locally
+  const categories = storyCategories(all);
   let confirmDelete = $state(false);
   let input: HTMLTextAreaElement;
 
@@ -57,6 +65,7 @@
       priority, status, dependsOn: deps,
       estimateHours: custom.trim() ? Math.max(0.25, Number(custom.replace(",", "."))) || null : estimate,
       startDate: startDate || null,
+      category: category === NEW ? newCategory.trim() || null : category || null,
     });
   }
 
@@ -76,6 +85,19 @@
         placeholder="Titre (ex. Connexion par e-mail, ou la story complète)"></textarea>
       <textarea bind:value={text} rows="2" aria-label="Récit"
         placeholder="En tant qu'utilisateur, je veux me connecter avec mon e-mail, afin de retrouver mes données."></textarea>
+
+      <div class="field">
+        <span class="label">Catégorie</span>
+        <Select label="Catégorie" bind:value={category} options={[
+          { value: "", label: "Sans catégorie" },
+          ...categories.map((c) => ({ value: c, label: c })),
+          { value: NEW, label: "+ Nouvelle catégorie…" },
+        ]} />
+      </div>
+      {#if category === NEW}
+        <!-- svelte-ignore a11y_autofocus -->
+        <input bind:value={newCategory} placeholder="Nom (ex. Dev, CDP, Design…)" aria-label="Nouvelle catégorie" autofocus />
+      {/if}
 
       <span class="label">Priorité</span>
       <div class="seg" role="radiogroup" aria-label="Priorité">

@@ -4,7 +4,7 @@ import type { Story } from "./backlog";
 
 let n = 0;
 const s = (id: string, estimateHours: number | null, dependsOn: string[] = [], o: Partial<Story> = {}): Story => ({
-  id, projectId: "p", number: ++n, title: id, story: null, criteria: null, priority: 2, estimateHours, startDate: null,
+  id, projectId: "p", number: ++n, title: id, story: null, criteria: null, priority: 2, estimateHours, startDate: null, category: null,
   status: "todo", position: n, dependsOn, ...o,
 });
 

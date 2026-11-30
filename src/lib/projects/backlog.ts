@@ -41,6 +41,8 @@ export interface Story {
   estimateHours: number | null;
   /** Own start date (YYYY-MM-DD); null = planned after the previous story. */
   startDate: string | null;
+  /** Free category inside the project ("CDP", "Dev"…); null = none. */
+  category: string | null;
   status: StoryStatus;
   /** Manual rank among stories of the same priority (lower = first). */
   position: number;
@@ -107,4 +109,41 @@ export function backlogTotals(all: Story[]): { open: number; done: number; hours
     open: open.length, done: done.length, hoursLeft: hours(open), hoursDone: hours(done),
     unestimated: open.filter((s) => !s.estimateHours).length,
   };
+}
+
+// ------------------------------------------------------------ categories
+
+const CATEGORY_COLORS = ["#7c9cff", "#5fc492", "#f0a35e", "#f28bb3", "#a78bfa", "#2dd4bf", "#e5b450", "#ef6b6b"];
+
+/** Categories used in the backlog, sorted (case-insensitive, accents kept). */
+export function storyCategories(all: Story[]): string[] {
+  const seen = new Map<string, string>();
+  for (const s of all) if (s.category && !seen.has(s.category.toLowerCase())) seen.set(s.category.toLowerCase(), s.category);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" }));
+}
+
+/** Stable color of a category among the backlog's categories. */
+export function categoryColor(category: string | null, categories: string[]): string {
+  if (!category) return "var(--text-muted)";
+  const i = categories.findIndex((c) => c.toLowerCase() === category.toLowerCase());
+  return CATEGORY_COLORS[(i < 0 ? 0 : i) % CATEGORY_COLORS.length];
+}
+
+/**
+ * Categories already written at the end of titles: "Soudure - Dev",
+ * "Budget – CDP". Only stories without a category; suffixes found on at
+ * least two stories. Titles are not changed.
+ */
+export function suffixCategories(all: Story[]): { category: string; ids: string[] }[] {
+  const found = new Map<string, { category: string; ids: string[] }>();
+  for (const s of all) {
+    if (s.category) continue;
+    const m = s.title.match(/\s[-–—]\s*([\p{L}\p{N}][\p{L}\p{N} ._/]{0,23})\s*$/u);
+    if (!m) continue;
+    const cat = m[1].trim();
+    const key = cat.toLowerCase();
+    if (!found.has(key)) found.set(key, { category: cat, ids: [] });
+    found.get(key)!.ids.push(s.id);
+  }
+  return [...found.values()].filter((f) => f.ids.length >= 2);
 }
