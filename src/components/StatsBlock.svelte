@@ -114,13 +114,18 @@
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
   .kpi { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface); }
   .k-label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); }
-  .k-value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .k-value { font-size: clamp(16px, 6cqh, 22px); font-weight: 600; font-variant-numeric: tabular-nums; }
   .k-delta { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
   .k-delta.up { color: var(--ok); }
   .k-delta.down { color: var(--error); }
   .k-delta.neutral { color: var(--text-muted); }
   .sub { margin: 14px 0 6px; font-size: 12px; color: var(--text-muted); }
-  .chart { display: flex; align-items: flex-end; gap: 4px; height: 56px; }
+  /* Bars follow the block's height (small block, or a small screen). */
+  .chart { display: flex; align-items: flex-end; gap: 4px; height: clamp(24px, 18cqh, 96px); }
+  @container (max-height: 280px) {
+    .kpi { padding: 6px 10px; }
+    .sub { margin: 8px 0 4px; }
+  }
   .chart.dense { gap: 2px; }
   .col { flex: 1; height: 100%; display: flex; align-items: flex-end; background: var(--surface); border-radius: 4px; overflow: hidden; }
   .fill { display: block; width: 100%; background: var(--accent); border-radius: 4px; transition: height 400ms var(--ease); }

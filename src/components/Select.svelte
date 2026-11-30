@@ -90,7 +90,7 @@
     else if (e.key === "Tab") open = false;
   }
 
-  function onWindowClick(e: MouseEvent) {
+  function onWindowClick(e: Event) {
     const t = e.target as Node;
     if (open && !root.contains(t) && !list?.contains(t)) open = false;
   }
@@ -99,9 +99,18 @@
   function onScroll(e: Event) {
     if (open && !list?.contains(e.target as Node)) open = false;
   }
+
+  // Close on a press outside, seen before anything else: dialogs stop click
+  // propagation, so a window click listener would miss presses inside them.
+  $effect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => onWindowClick(e);
+    document.addEventListener("pointerdown", down, true);
+    return () => document.removeEventListener("pointerdown", down, true);
+  });
 </script>
 
-<svelte:window onclick={onWindowClick} onresize={() => (open = false)} />
+<svelte:window onresize={() => (open = false)} />
 <svelte:document onscrollcapture={onScroll} />
 
 <div class="select" bind:this={root}>
@@ -144,7 +153,7 @@
   .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .caret { color: var(--text-muted); font-size: 11px; }
   .menu {
-    position: fixed; z-index: 60;
+    position: fixed; z-index: var(--z-popover);
     max-width: 340px; max-height: 260px; overflow: auto;
     margin: 0; padding: 4px; list-style: none;
     background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-rim), var(--glass-shadow); border: 1px solid var(--border); border-radius: 10px;

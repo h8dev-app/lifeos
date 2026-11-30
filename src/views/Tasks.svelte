@@ -262,7 +262,7 @@
 {/if}
 
 <style>
-  .board { display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 0; max-width: 1280px; width: 100%; margin: 0 auto; }
+  .board { display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--radius); }
   .chip-wrap { display: inline-flex; align-items: center; }
   .chip {

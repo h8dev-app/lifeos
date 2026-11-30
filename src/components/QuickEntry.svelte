@@ -148,7 +148,7 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 10; background: var(--backdrop); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+  .backdrop { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--backdrop); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
   .dialog { width: min(420px, calc(100% - 32px)); border-radius: var(--radius); padding: 20px; max-height: 80vh; overflow: auto; }
   form { display: flex; flex-direction: column; gap: 8px; }
   h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 18px; }

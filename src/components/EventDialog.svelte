@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portal } from "../lib/ui/portal";
   import Icon from "./Icon.svelte";
   import { onMount } from "svelte";
   import Select from "./Select.svelte";
@@ -78,7 +79,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div class="backdrop" onclick={oncancel} {onkeydown}>
+<div class="backdrop" use:portal onclick={oncancel} {onkeydown}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
   <div class="dialog glass-strong" role="dialog" aria-modal="true" aria-labelledby="ev-title" tabindex="-1" onclick={(e) => e.stopPropagation()}>
     <form onsubmit={submit}>
@@ -149,7 +150,7 @@
 
 <style>
   .backdrop {
-    position: fixed; inset: 0; z-index: 10; background: var(--backdrop);
+    position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--backdrop);
     display: flex; align-items: flex-start; justify-content: center; padding-top: 10vh;
   }
   .dialog {

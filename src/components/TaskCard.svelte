@@ -36,11 +36,11 @@
   onclick={click} {ondragstart}
   onkeydown={(e) => { if (e.key === "Enter") onopen(); if (e.key === " ") { e.preventDefault(); onselect(); } }}>
   <div class="top">
-    <input type="checkbox" class="check" class:visible={selecting} checked={selected}
-      onclick={(e) => { e.stopPropagation(); onselect(); }} aria-label="Sélectionner" />
     <button class="prio" title="Priorité {prio.label.toLowerCase()} (clic pour changer)"
       onclick={(e) => { e.stopPropagation(); oncycle(); }}><span class="pdot" style:background={prio.color}></span></button>
     <span class="title">{task.title}</span>
+    <input type="checkbox" class="check" class:visible={selecting} checked={selected}
+      onclick={(e) => { e.stopPropagation(); onselect(); }} aria-label="Sélectionner" />
   </div>
   {#if category || project || task.dueDate || later}
     <div class="meta">
@@ -65,10 +65,10 @@
   .top { display: flex; align-items: flex-start; gap: 8px; }
   .check { margin: 3px 0 0; accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; opacity: 0; transition: opacity 0.1s; flex-shrink: 0; }
   .card:hover .check, .check.visible, .card.selected .check { opacity: 1; }
-  .prio { background: none; border: none; padding: 0; font-size: 11px; line-height: 20px; cursor: pointer; flex-shrink: 0; }
+  .prio { display: flex; align-items: center; height: 20px; background: none; border: none; padding: 0 2px; cursor: pointer; flex-shrink: 0; }
   .title { flex: 1; line-height: 1.4; overflow-wrap: anywhere; }
   .done .title { text-decoration: line-through; color: var(--text-muted); }
-  .meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--text-muted); padding-left: 42px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--text-muted); padding-left: 20px; }
   .tag { font-weight: 600; }
   .late { color: var(--error); }
 </style>

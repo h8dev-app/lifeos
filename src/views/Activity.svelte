@@ -45,11 +45,12 @@
   const isToday = $derived(day === today());
 </script>
 
-<section class="glass">
-  <div class="daynav">
-    <button onclick={() => (day = addDays(day, -1))} aria-label="Jour précédent"><Icon name="chevron-left" /></button>
+<section>
+  <div class="toolbar glass">
+    <button class="icon" onclick={() => (day = addDays(day, -1))} aria-label="Jour précédent"><Icon name="chevron-left" size={16} /></button>
+    <button class="icon" onclick={() => (day = addDays(day, 1))} disabled={isToday} aria-label="Jour suivant"><Icon name="chevron-right" size={16} /></button>
     <h2>{formatDay(day)}</h2>
-    <button onclick={() => (day = addDays(day, 1))} disabled={isToday} aria-label="Jour suivant"><Icon name="chevron-right" /></button>
+    {#if !isToday}<button class="today" onclick={() => (day = today())}>Aujourd'hui</button>{/if}
   </div>
 
   {#if aw && !aw.ok}
@@ -61,7 +62,7 @@
   {/if}
 
   <div class="grid">
-    <div>
+    <div class="card glass">
       <h3>Temps actif {#if aw?.ok}<span class="accent">{formatSeconds(total)}</span>{/if}</h3>
       {#if aw?.ok && !aw.hasAfk}<p class="muted small">Pas de détection d'inactivité : tout le temps de fenêtre est compté.</p>{/if}
       {#if aw?.ok && totals.length === 0}<p class="muted">Aucune activité enregistrée ce jour-là.</p>{/if}
@@ -85,7 +86,7 @@
       </ul>
     </div>
 
-    <div>
+    <div class="card glass">
       <h3>Fil de la journée</h3>
       {#if loading && timeline.length === 0}<p class="muted">Chargement…</p>
       {:else if timeline.length === 0}<p class="muted">Rien pour ce jour.</p>{/if}
@@ -116,19 +117,20 @@
 </section>
 
 <style>
-  section { max-width: 1200px; width: 100%; margin: 0 auto; height: 100%; overflow: auto; padding: 4px 24px 24px; border-radius: var(--radius); }
-  .daynav { display: flex; align-items: center; justify-content: center; gap: 16px; }
-  .daynav h2 { margin: 0; font-weight: 400; font-size: 20px; min-width: 180px; text-align: center; }
-  .daynav button {
-    background: var(--surface); border: 1px solid var(--border); color: var(--text);
-    border-radius: 8px; width: 36px; height: 32px; cursor: pointer;
-  }
-  .daynav button:disabled { opacity: 0.3; cursor: default; }
-  .notice { margin: 20px auto 0; max-width: 760px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  section { display: flex; flex-direction: column; gap: 12px; max-width: var(--view-max); width: 100%; margin: 0 auto; height: 100%; min-height: 0; }
+  .toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--radius); }
+  .toolbar h2 { margin: 0 0 0 8px; font-size: 16px; font-weight: 600; }
+  .toolbar h2::first-letter { text-transform: uppercase; }
+  .icon { display: inline-flex; padding: 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .today { margin-left: 6px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  .icon:hover:not(:disabled), .today:hover { border-color: var(--accent); }
+  .icon:disabled { opacity: 0.3; cursor: default; }
+  .notice { padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-bg); }
   .notice p { margin: 4px 0; }
   .link { background: none; border: none; color: var(--accent); padding: 0; cursor: pointer; font: inherit; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 32px; margin-top: 20px; }
-  h3 { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+  .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+  .card { min-height: 0; overflow: auto; padding: 16px 18px; border-radius: var(--radius); }
+  h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text); }
   .accent { color: var(--accent); margin-left: 6px; }
   .muted { color: var(--text-muted); }
   .small { font-size: 12px; }

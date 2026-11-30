@@ -230,9 +230,9 @@
               onclick={(e) => cardClick(e, n)}
               onkeydown={(e) => { if (e.key === "Enter") openId = n.id; if (e.key === " ") { e.preventDefault(); toggle(n.id); } }}>
               <span class="head">
+                <span class="t">{n.title}</span>
                 <input type="checkbox" class="check" class:visible={selecting} checked={selected.has(n.id)}
                   onclick={(e) => { e.stopPropagation(); toggle(n.id); }} aria-label="Sélectionner {n.title}" />
-                <span class="t">{n.title}</span>
               </span>
               <span class="x">{n.excerpt || "Note vide"}</span>
               <span class="meta">
@@ -252,7 +252,7 @@
 {/if}
 
 <style>
-  .notes { display: grid; grid-template-columns: 240px 1fr; gap: 24px; height: 100%; max-width: 1280px; width: 100%; margin: 0 auto; min-height: 0; }
+  .notes { display: grid; grid-template-columns: 240px 1fr; gap: 24px; height: 100%; max-width: var(--view-max); width: 100%; margin: 0 auto; min-height: 0; }
   .cat-row { display: flex; align-items: center; gap: 2px; }
   .cat-row .cat { flex: 1; min-width: 0; }
   .cat-del {
@@ -286,7 +286,7 @@
   .cat span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cat:hover { background: var(--surface); }
   .cat.active { background: var(--surface-strong); }
-  .cat.add { color: var(--text-muted); font-size: 13px; }
+  .cat.add { justify-content: flex-start; gap: 8px; color: var(--text-muted); font-size: 13px; }
   .n { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .muted { color: var(--text-muted); }
   main { min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: auto; padding: 16px; border-radius: var(--radius); }
@@ -304,7 +304,7 @@
   .head { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .check { margin: 0; accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; opacity: 0; transition: opacity 0.1s; flex-shrink: 0; }
   .card:hover .check, .check.visible, .card.selected .check { opacity: 1; }
-  .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .selbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: 14px;
     background: var(--glass-bg-strong); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-rim), var(--glass-shadow); border: 1px solid var(--accent); border-radius: var(--radius);

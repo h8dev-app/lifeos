@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portal } from "../lib/ui/portal";
   import Icon from "./Icon.svelte";
   import { BLOCK_TYPE_IDS, BLOCK_TYPES, type BlockType } from "../lib/dashboard/layout";
 
@@ -11,7 +12,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div class="backdrop" onclick={oncancel} {onkeydown}>
+<div class="backdrop" use:portal onclick={oncancel} {onkeydown}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
   <div class="dialog glass-strong" role="dialog" aria-modal="true" aria-labelledby="bc-title" tabindex="-1" onclick={(e) => e.stopPropagation()}>
     <header>
@@ -33,7 +34,7 @@
 
 <style>
   .backdrop {
-    position: fixed; inset: 0; z-index: 10; background: var(--backdrop);
+    position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--backdrop);
     display: flex; align-items: center; justify-content: center;
   }
   .dialog { width: min(720px, calc(100% - 32px)); max-height: 85vh; overflow: auto; border-radius: var(--radius); padding: 20px; }

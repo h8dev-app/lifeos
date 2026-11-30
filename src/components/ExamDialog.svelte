@@ -124,7 +124,7 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 10; background: var(--backdrop); display: flex; align-items: flex-start; justify-content: center; padding-top: 6vh; }
+  .backdrop { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--backdrop); display: flex; align-items: flex-start; justify-content: center; padding-top: 6vh; }
   .dialog { width: min(600px, calc(100% - 32px)); border-radius: var(--radius); padding: 20px; max-height: 88vh; overflow: auto; }
   form { display: flex; flex-direction: column; gap: 8px; }
   h2 { margin: 0 0 4px; font-size: 18px; }

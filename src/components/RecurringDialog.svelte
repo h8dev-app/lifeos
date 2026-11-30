@@ -2,9 +2,11 @@
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
   import Select from "./Select.svelte";
+  import MonthPicker from "./MonthPicker.svelte";
+  import DayOfMonthPicker from "./DayOfMonthPicker.svelte";
   import { guard, say } from "../lib/app.svelte";
   import { addRecurring, deleteRecurring, updateRecurring } from "../lib/db/finance";
-  import { addMonths, formatEuros, monthLabel, monthOf, parseEuros, type FinCategory, type Recurring } from "../lib/finance/finance";
+  import { formatEuros, monthOf, parseEuros, type FinCategory, type Recurring } from "../lib/finance/finance";
   import { portal } from "../lib/ui/portal";
   import { today } from "../lib/dates";
 
@@ -26,9 +28,11 @@
   let label = $state(init?.label ?? "");
   let amount = $state(init ? (init.amountCents / 100).toFixed(2).replace(".", ",") : "");
   let categoryId = $state(init?.categoryId ?? "");
-  let dayOfMonth = $state(String(init?.dayOfMonth ?? 1));
+  let dayOfMonth = $state(init?.dayOfMonth ?? 1);
   let startMonth = $state(init?.startMonth ?? thisMonth);
   let endMonth = $state(init?.endMonth ?? "");
+  // An end before the start: move it to the start month.
+  $effect(() => { if (endMonth && endMonth < startMonth) endMonth = startMonth; });
   let labelEl: HTMLInputElement | undefined = $state();
 
   onMount(() => labelEl?.focus());
@@ -41,18 +45,6 @@
   $effect(() => {
     if (categoryId && !categories.some((c) => c.id === categoryId && c.kind === kind)) categoryId = "";
   });
-  const months = (from: number, to: number) =>
-    Array.from({ length: to - from + 1 }, (_, i) => addMonths(thisMonth, from + i)).map((m) => ({ value: m, label: monthLabel(m) }));
-  // The start can be any month; offer two years back (and keep an older saved one).
-  const startOptions = $derived.by(() => {
-    const opts = months(-24, 12);
-    return opts.some((o) => o.value === startMonth) ? opts : [{ value: startMonth, label: monthLabel(startMonth) }, ...opts];
-  });
-  const endOptions = $derived([
-    { value: "", label: "Sans fin" },
-    ...months(-24, 36).filter((o) => o.value >= startMonth),
-  ]);
-  const DAYS = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: i === 30 ? "31 (ou dernier jour)" : String(i + 1) }));
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -60,7 +52,7 @@
     if (parsed === null) { say("Montant non compris (ex. 450 ou 12,99).", "error"); return; }
     const input = {
       kind, label: label.trim(), amountCents: parsed, categoryId: categoryId || null,
-      dayOfMonth: Number(dayOfMonth), startMonth, endMonth: endMonth && endMonth >= startMonth ? endMonth : null,
+      dayOfMonth, startMonth, endMonth: endMonth && endMonth >= startMonth ? endMonth : null,
     };
     const id = init?.id;
     const ok = await guard(async () => {
@@ -111,12 +103,12 @@
         <label class="field"><span class="label">Montant par mois</span>
           <span class="money"><input bind:value={amount} inputmode="decimal" placeholder="0,00" autocomplete="off" /><em>€</em></span>
         </label>
-        <div class="field narrow"><span class="label">Jour du mois</span><Select label="Jour du mois" bind:value={dayOfMonth} options={DAYS} /></div>
+        <div class="field narrow"><span class="label">Jour du mois</span><DayOfMonthPicker label="Jour du mois" bind:value={dayOfMonth} /></div>
       </div>
       <div class="field"><span class="label">Catégorie</span><Select label="Catégorie" bind:value={categoryId} options={catOptions} /></div>
       <div class="row">
-        <div class="field"><span class="label">À partir de</span><Select label="À partir de" bind:value={startMonth} options={startOptions} /></div>
-        <div class="field"><span class="label">Jusqu'à</span><Select label="Jusqu'à" bind:value={endMonth} options={endOptions} /></div>
+        <div class="field"><span class="label">À partir de</span><MonthPicker label="À partir de" bind:value={startMonth} /></div>
+        <div class="field"><span class="label">Jusqu'à</span><MonthPicker label="Jusqu'à" bind:value={endMonth} min={startMonth} emptyLabel="Sans fin" /></div>
       </div>
       <p class="hint">
         Compté chaque mois à son jour, sans rien saisir : « à venir » tant que le jour n'est pas passé.
@@ -142,7 +134,7 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 10; background: var(--backdrop); display: flex; align-items: flex-start; justify-content: center; padding-top: 8vh; }
+  .backdrop { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--backdrop); display: flex; align-items: flex-start; justify-content: center; padding-top: 8vh; }
   .dialog { width: min(500px, calc(100% - 32px)); border-radius: var(--radius); padding: 20px; max-height: 86vh; overflow: auto; }
   form { display: flex; flex-direction: column; gap: 8px; }
   h2 { margin: 0 0 6px; font-size: 18px; }

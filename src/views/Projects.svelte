@@ -848,7 +848,7 @@
 {/if}
 
 <style>
-  section { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: 1400px; width: 100%; margin: 0 auto; }
+  section { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
   .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); }
   .grow { flex: 1; }
   button {
@@ -876,7 +876,7 @@
   }
   .cards {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px;
-    overflow: auto; min-height: 0; padding: 2px; align-content: start;
+    flex: 1; overflow: auto; min-height: 0; padding: 2px; align-content: start;
   }
   .card {
     flex-direction: column; align-items: stretch; gap: 10px; padding: 16px; text-align: left;
@@ -911,7 +911,7 @@
   .pdesc { margin: 0; padding: 0 4px; color: var(--text-muted); font-size: 14px; }
   .overview {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;
-    overflow: auto; min-height: 0; padding: 2px; align-content: start;
+    flex: 1; overflow: auto; min-height: 0; padding: 2px; align-content: start;
   }
   .sum {
     display: flex; flex-direction: column; gap: 10px; min-height: 150px; padding: 16px; border-radius: var(--radius);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
+  import type { IconName } from "../lib/ui/iconNames";
   import { onMount } from "svelte";
   import { app, guard, reloadSettings, runGithubSync, say, toggleScreenWidget } from "../lib/app.svelte";
   import { blockTitle } from "../lib/dashboard/layout";
@@ -101,10 +102,50 @@
     await refreshKeys();
     refreshStatus();
   }
+
+  // Side menu: jump to a section; the one being read is highlighted.
+  const SECTIONS: { id: string; label: string; icon: IconName }[] = [
+    { id: "set-apparence", label: "Apparence", icon: "moon" },
+    { id: "set-onglets", label: "Onglets", icon: "list" },
+    { id: "set-widgets", label: "Widgets d'écran", icon: "picture-in-picture-2" },
+    { id: "set-demarrage", label: "Démarrage", icon: "flag" },
+    { id: "set-bilan", label: "Bilan hebdomadaire", icon: "chart-column" },
+    { id: "set-ia", label: "IA", icon: "sparkles" },
+    { id: "set-modeles", label: "Modèles", icon: "code" },
+    { id: "set-github", label: "GitHub", icon: "git-branch" },
+    { id: "set-cles", label: "Clés API", icon: "key-round" },
+  ];
+  let scroller: HTMLElement | undefined = $state();
+  let current = $state("set-apparence");
+  function go(id: string) {
+    const el = scroller?.querySelector<HTMLElement>(`#${id}`);
+    if (el && scroller) scroller.scrollTo({ top: el.offsetTop - 8, behavior: "smooth" });
+    current = id;
+  }
+  function spy() {
+    if (!scroller) return;
+    const top = scroller.scrollTop + 40;
+    const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+    let id = SECTIONS[0].id;
+    for (const sct of SECTIONS) {
+      const el = scroller.querySelector<HTMLElement>(`#${sct.id}`);
+      if (el && el.offsetTop <= top) id = sct.id;
+    }
+    current = atEnd ? SECTIONS[SECTIONS.length - 1].id : id;
+  }
 </script>
 
-<section class="glass">
-  <h2>Apparence</h2>
+<div class="settings">
+<nav class="side glass" aria-label="Sections des réglages">
+  {#each SECTIONS as sct (sct.id)}
+    <button class:on={current === sct.id} aria-current={current === sct.id ? "true" : undefined} onclick={() => go(sct.id)}>
+      <Icon name={sct.icon} size={15} /> {sct.label}
+    </button>
+  {/each}
+</nav>
+<section class="glass" bind:this={scroller} onscroll={spy}>
+<div class="inner">
+  <h2 id="set-apparence">Apparence</h2>
   <p class="label">Style</p>
   <div class="styles" role="radiogroup" aria-label="Style">
     {#each [
@@ -200,7 +241,7 @@
   </div>
   <p class="hint">Voile : couvre ce qui est derrière LifeOS. Panneaux : à 100 %, ils sont opaques et rien ne passe à travers.</p>
 
-  <h2>Onglets</h2>
+  <h2 id="set-onglets">Onglets</h2>
   <p class="hint">Choisis les onglets affichés et leur ordre (Ctrl+1, Ctrl+2… suivent cet ordre). Accueil et Réglages restent toujours là.</p>
   <ul class="tabs">
     {#each [...tabs, ...ALL_TABS.map((t) => t.view).filter((v) => !tabs.includes(v))] as v, i (v)}
@@ -220,7 +261,7 @@
     {/each}
   </ul>
 
-  <h2>Widgets d'écran</h2>
+  <h2 id="set-widgets">Widgets d'écran</h2>
   <p class="hint">Un bloc de l'accueil en petite fenêtre, toujours au premier plan, qui reste affiché quand LifeOS est masqué (ex. l'agenda en haut à gauche pendant une vidéo). Glisse-le par son titre, redimensionne-le par le coin ; sa place est gardée. Aussi depuis l'accueil : bouton <Icon name="picture-in-picture-2" size={13} /> d'un bloc.</p>
   <div class="widgets">
     {#each app.blocks as b (b.id)}
@@ -231,7 +272,7 @@
     {/each}
   </div>
 
-  <h2>Démarrage</h2>
+  <h2 id="set-demarrage">Démarrage</h2>
   <label class="check">
     <input type="checkbox" checked={!!autostart} disabled={autostart === null || isDev}
       onchange={(e) => toggleAutostart(e.currentTarget.checked)} />
@@ -239,7 +280,7 @@
   </label>
   {#if isDev}<p class="hint">Désactivé en mode dev : il enregistrerait le binaire de développement.</p>{/if}
 
-  <h2>Bilan hebdomadaire</h2>
+  <h2 id="set-bilan">Bilan hebdomadaire</h2>
   <label class="check">
     <input type="checkbox" checked={app.settings.weeklyReviewAuto}
       onchange={(e) => set("weeklyReviewAuto", e.currentTarget.checked)} />
@@ -247,7 +288,7 @@
   </label>
   <p class="hint">Note <code>bilan-AAAA-sNN.md</code> dans Notes. Chiffres calculés par LifeOS, texte écrit par l'IA choisie ci-dessous. À la main : <code>/bilan</code> (semaine en cours) ou <code>/bilan -1</code>.</p>
 
-  <h2>IA</h2>
+  <h2 id="set-ia">IA</h2>
   <div class="providers">
     {#each PROVIDERS as p (p.id)}
       <label class:active={app.settings.aiProvider === p.id}>
@@ -265,7 +306,7 @@
     <button class="link" onclick={refreshStatus}>Revérifier</button>
   </p>
 
-  <h2>Modèles</h2>
+  <h2 id="set-modeles">Modèles</h2>
   <div class="grid">
     <label for="m-ollama">Ollama</label>
     <input id="m-ollama" value={app.settings.ollamaModel} onchange={(e) => set("ollamaModel", e.currentTarget.value)} />
@@ -276,7 +317,7 @@
   </div>
   <p class="hint">Anthropic : <code>claude-opus-5-5</code> (le plus capable), <code>claude-haiku-5-5</code> (environ 40× moins cher, suffisant pour ça).</p>
 
-  <h2>GitHub</h2>
+  <h2 id="set-github">GitHub</h2>
   <p class="hint">Les pushs publics de ce compte sont ajoutés à la catégorie Code toutes les 10 minutes. Un token (ci-dessous) donne plus de requêtes et les dépôts privés auxquels il a accès.</p>
   <div class="grid">
     <label for="gh-user">Pseudo</label>
@@ -292,7 +333,7 @@
     </p>
   {/if}
 
-  <h2>Clés API</h2>
+  <h2 id="set-cles">Clés API</h2>
   <p class="hint">Stockées dans le trousseau système (Secret Service / Gestionnaire d'identifiants). L'appli ne peut pas les relire, seulement s'en servir.</p>
   {#each KEYS as k (k.name)}
     <div class="key">
@@ -307,16 +348,32 @@
       {/if}
     </div>
   {/each}
+</div>
 </section>
+</div>
 
 <style>
-  section { width: min(760px, 100%); margin: 0 auto; height: 100%; overflow: auto; padding: 4px 28px 28px; border-radius: var(--radius); }
+  .settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
+  .side { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: var(--radius); overflow: auto; }
+  .side button {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: none; border-radius: 8px;
+    background: transparent; color: var(--text-muted); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  }
+  .side button:hover { color: var(--text); background: var(--surface); }
+  .side button.on { color: var(--text); background: var(--surface-strong); }
+  section { position: relative; height: 100%; min-height: 0; overflow: auto; padding: 4px 32px 32px; border-radius: var(--radius); scroll-behavior: smooth; }
+  .inner { max-width: 860px; }
+  @media (max-width: 900px) {
+    .settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .side { flex-direction: row; overflow-x: auto; }
+    .side button { white-space: nowrap; }
+  }
   .bgmode { margin-bottom: 12px; }
   .range { display: flex; align-items: center; gap: 12px; }
   .range input { flex: 1; accent-color: var(--accent); }
   .range span { color: var(--text-muted); font-size: 13px; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
   h2 { font-size: 15px; font-weight: 600; color: var(--text); margin: 0; padding: 24px 0 12px; border-top: 1px solid var(--border); }
-  section > h2:first-child { border-top: none; padding-top: 16px; }
+  .inner > h2:first-child { border-top: none; padding-top: 20px; }
   .label { margin: 14px 0 8px; font-size: 13px; color: var(--text-muted); }
 
   .styles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

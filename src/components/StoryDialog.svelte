@@ -183,7 +183,7 @@
 
 <style>
   .backdrop {
-    position: fixed; inset: 0; z-index: 10; background: var(--backdrop);
+    position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--backdrop);
     display: flex; align-items: flex-start; justify-content: center; padding-top: 6vh;
   }
   .dialog { width: min(560px, calc(100% - 32px)); border-radius: var(--radius); padding: 20px; max-height: 88vh; overflow: auto; }

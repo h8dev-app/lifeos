@@ -360,7 +360,7 @@
     });
     const animations = setupOverlayAnimation();
     loadBlocks().catch((e) => console.error("home blocks", e));
-    listFinCategories().then((c) => (app.financeCategories = c.map((x) => x.name))).catch(() => {});
+    listFinCategories().then((c) => { app.financeCategories = c.map((x) => x.name); }).catch(() => {});
     restoreScreenWidgets().catch((e) => console.error("widgets", e));
     // A screen widget asked to open LifeOS on its view.
     const unView = listen<View>("overlay://view", (e) => (app.view = e.payload));
@@ -415,8 +415,10 @@
     {#if app.pending}
       <EntryPreview entry={app.pending} onconfirm={confirmPending} oncancel={cancelPending} />
     {/if}
-    <Toast message={app.toast.message} kind={app.toast.kind} />
-    <CommandBar bind:this={bar} onsubmit={handle} {commands} {tokenData} onhelp={() => (app.help = "")} />
+    <div class="barwrap">
+      <Toast message={app.toast.message} kind={app.toast.kind} onclose={() => say("")} />
+      <CommandBar bind:this={bar} onsubmit={handle} {commands} {tokenData} onhelp={() => (app.help = "")} />
+    </div>
     {#if app.view === "dashboard"}
       <CategoryChips categories={app.categories} onpick={(cmd) => bar.fill(cmd)} />
     {/if}
@@ -442,7 +444,9 @@
   /* Transparent mode: no wallpaper, the windows behind LifeOS show through the veil. */
   :global(:root[data-bg="transparent"]) .bg { background: none; }
   .bg::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--veil) var(--overlay-tint), transparent); }
-  .content { flex: 1; overflow: hidden; min-height: 0; display: flex; flex-direction: column; }
+  /* The view is one layer: nothing inside it (home blocks, panels) can cover the nav or the footer. */
+  .content { flex: 1; overflow: hidden; min-height: 0; display: flex; flex-direction: column; isolation: isolate; }
+  main > :global(nav) { z-index: 2; }
   .content > :global(*) { flex: 1; min-height: 0; }
   .view { display: flex; flex-direction: column; }
   .view > :global(*) { flex: 1; min-height: 0; }
@@ -450,5 +454,7 @@
   /* Shown again (display none → flex) replays the entry animation. */
   .panel:not(.hidden) { animation: lifeos-rise 360ms var(--ease) backwards; }
   .panel.hidden { display: none; }
-  footer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 12px; flex-shrink: 0; }
+  footer { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 12px; flex-shrink: 0; }
+  .barwrap { position: relative; width: min(760px, 100%); display: flex; justify-content: center; }
+  .barwrap > :global(.wrap) { width: 100%; }
 </style>

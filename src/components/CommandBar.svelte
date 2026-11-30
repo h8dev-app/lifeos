@@ -127,6 +127,9 @@
         if (history.length > 50) history.shift();
         historyIndex = -1;
         value = "";
+      } else {
+        // Failed: hide the help panel so the error message above the bar shows.
+        dismissed = true;
       }
     } finally {
       busy = false;

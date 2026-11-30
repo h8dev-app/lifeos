@@ -3,6 +3,7 @@
   import { guard, say } from "../../lib/app.svelte";
   import { addFinCategory, deleteFinCategory, updateFinCategory } from "../../lib/db/finance";
   import { FIN_COLORS, formatEuros, parseEuros, type FinCategory, type Txn } from "../../lib/finance/finance";
+  import { portal } from "../../lib/ui/portal";
 
   // Create, rename, recolour, delete categories; monthly budget per expense category.
   let { categories, txns, items, onchanged }: {
@@ -15,7 +16,16 @@
   } = $props();
 
   let adding = $state<{ expense: string; income: string }>({ expense: "", income: "" });
-  let palette = $state<string | null>(null);
+  /** Colour picker: which category, and where (fixed, above every panel). */
+  let palette = $state<{ id: string; top: number; left: number } | null>(null);
+  function openPalette(c: FinCategory, e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    palette = palette?.id === c.id ? null : { id: c.id, top: Math.min(r.bottom + 6, window.innerHeight - 90), left: Math.max(8, r.left - 6) };
+  }
+  function closeOutside(e: Event) {
+    const t = e.target as HTMLElement;
+    if (palette && !t.closest(".palette, .swatch")) palette = null;
+  }
   let confirmId = $state<string | null>(null);
 
   const count = (id: string) => txns.filter((t) => t.categoryId === id).length;
@@ -58,6 +68,12 @@
   }
 
   const blurOnEnter = (e: KeyboardEvent) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); };
+
+  $effect(() => {
+    if (!palette) return;
+    document.addEventListener("pointerdown", closeOutside, true);
+    return () => document.removeEventListener("pointerdown", closeOutside, true);
+  });
 </script>
 
 <div class="cols">
@@ -70,17 +86,8 @@
       <ul>
         {#each categories.filter((c) => c.kind === col.kind) as c (c.id)}
           <li class:inc={col.kind === "income"}>
-            <div class="sw">
-              <button class="swatch" style:background={c.color} aria-label="Couleur de {c.name}" onclick={() => (palette = palette === c.id ? null : c.id)}></button>
-              {#if palette === c.id}
-                <div class="palette glass-strong anim-drop">
-                  {#each FIN_COLORS as col (col)}
-                    <button style:background={col} class:on={c.color === col} aria-label="Couleur {col}"
-                      onclick={() => { palette = null; save(c, { color: col }); }}></button>
-                  {/each}
-                </div>
-              {/if}
-            </div>
+            <button class="swatch" style:background={c.color} aria-label="Couleur de {c.name}" aria-expanded={palette?.id === c.id}
+              onclick={(e) => openPalette(c, e)}></button>
             <input class="name" value={c.name} onchange={(e) => rename(c, e)} onkeydown={blurOnEnter} aria-label="Nom" />
             {#if col.kind === "expense"}
               <span class="budget">
@@ -108,6 +115,19 @@
     </section>
   {/each}
 </div>
+{#if palette}
+  {@const c = categories.find((x) => x.id === palette?.id)}
+  {#if c}
+    <div class="palette glass-strong anim-drop" use:portal role="dialog" aria-label="Couleur de {c.name}" style:top="{palette.top}px" style:left="{palette.left}px">
+      {#each FIN_COLORS as col (col)}
+        <button style:background={col} class:on={c.color === col} aria-label="Couleur {col}"
+          onclick={() => { palette = null; save(c, { color: col }); }}></button>
+      {/each}
+    </div>
+  {/if}
+{/if}
+<svelte:document onscrollcapture={() => (palette = null)} />
+
 <p class="hint">Supprimer une catégorie ne supprime aucune opération : elles passent en « Sans catégorie ».</p>
 
 <style>
@@ -121,9 +141,8 @@
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   li { padding: 3px 4px; border-radius: 8px; }
   li:hover { background: var(--surface); }
-  .sw { position: relative; }
   .swatch { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--border); cursor: pointer; padding: 0; }
-  .palette { position: absolute; top: 24px; left: -6px; z-index: 5; display: grid; grid-template-columns: repeat(4, 22px); gap: 6px; padding: 8px; border-radius: 10px; }
+  .palette { position: fixed; z-index: var(--z-popover); display: grid; grid-template-columns: repeat(4, 22px); gap: 6px; padding: 8px; border-radius: 10px; }
   .palette button { width: 22px; height: 22px; border-radius: 6px; border: 2px solid transparent; padding: 0; cursor: pointer; }
   .palette button.on { border-color: var(--text); }
   input { background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 6px 8px; color: var(--text); font: inherit; font-size: 14px; outline: none; min-width: 0; }

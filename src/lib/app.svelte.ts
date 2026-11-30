@@ -125,8 +125,18 @@ export async function restoreScreenWidgets(): Promise<void> {
   });
 }
 
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * One-line feedback above the command bar. It goes away by itself (errors
+ * stay longer); a progress message ("Analyse…") stays until replaced.
+ */
 export function say(message: string, kind: ToastKind = "info") {
   app.toast = { message, kind };
+  clearTimeout(toastTimer);
+  if (!message) return;
+  const ms = message.endsWith("…") ? 60_000 : kind === "error" ? 8_000 : 4_000;
+  toastTimer = setTimeout(() => (app.toast = { message: "", kind: "info" }), ms);
 }
 
 export async function reloadEntries() {

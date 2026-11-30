@@ -73,7 +73,6 @@
 
 <div class="finance">
   <div class="toolbar glass">
-    <h2><Icon name="wallet" size={18} /> Finance</h2>
     <nav class="tabs" aria-label="Sections">
       {#each TABS as t (t.id)}
         <button class:on={tab === t.id} aria-current={tab === t.id ? "page" : undefined} onclick={() => (tab = t.id)}>
@@ -127,9 +126,8 @@
 {/if}
 
 <style>
-  .finance { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .finance { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
   .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); }
-  h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0 6px 0 4px; font-size: 18px; font-weight: 600; }
   .grow { flex: 1; }
   button { font: inherit; cursor: pointer; }
   .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { portal } from "../lib/ui/portal";
   import Icon from "./Icon.svelte";
   import { onMount } from "svelte";
   import { findCommand, type CommandDef } from "../lib/commands/registry";
@@ -48,7 +49,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div class="backdrop" onclick={onclose} {onkeydown}>
+<div class="backdrop" use:portal onclick={onclose} {onkeydown}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
   <div class="dialog glass-strong" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1" bind:this={box}
     onclick={(e) => e.stopPropagation()}>
@@ -95,7 +96,7 @@
 
 <style>
   .backdrop {
-    position: fixed; inset: 0; z-index: 15; background: var(--backdrop);
+    position: fixed; inset: 0; z-index: var(--z-help); background: var(--backdrop);
     display: flex; align-items: center; justify-content: center;
   }
   .dialog {

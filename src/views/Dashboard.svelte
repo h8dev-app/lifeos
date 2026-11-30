@@ -181,7 +181,7 @@
 {/if}
 
 <style>
-  .dash { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .dash { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
   .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 30px; }
   .lbl {
     color: var(--text-muted); font-size: 13px; margin-right: 6px; padding: 4px 10px;

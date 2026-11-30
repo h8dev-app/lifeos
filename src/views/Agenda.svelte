@@ -325,7 +325,7 @@
 {/if}
 
 <style>
-  .agenda { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .agenda { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
   .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); }
   .toolbar h2 { margin: 0; font-size: 18px; font-weight: 600; min-width: 200px; }
   .nav { display: flex; gap: 4px; }
