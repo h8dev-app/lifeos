@@ -43,12 +43,12 @@ export interface ProjectModule {
 
 export const MODULE_TYPES: Record<ModuleType, { label: string; icon: IconName; desc: string; side: boolean }> = {
   binder: {
-    label: "Classeur", icon: "book-open", side: false,
-    desc: "Tes notes de cours rangées par matière, dans un classeur dont les pages tournent.",
+    label: "Notes de cours", icon: "notebook-pen", side: false,
+    desc: "Tes notes de cours par catégorie (matière), liées aux examens.",
   },
   exams: {
     label: "Examens", icon: "graduation-cap", side: false,
-    desc: "Les examens par matière, avec les notes de cours à réviser et le compte à rebours.",
+    desc: "Les examens par catégorie, avec les notes de cours à réviser et le compte à rebours.",
   },
   backlog: {
     label: "Backlog", icon: "list-ordered", side: false,
@@ -90,7 +90,7 @@ export const TEMPLATES: ProjectTemplate[] = [
     modules: [mod("goals"), mod("habits"), mod("milestones", "Étapes"), mod("agenda", "Séances et compétitions"), mod("notes", "Carnet")],
   },
   {
-    id: "studies", label: "Cours", icon: "graduation-cap", desc: "Classeur de cours par matière, examens liés, révisions.",
+    id: "studies", label: "Cours", icon: "graduation-cap", desc: "Notes de cours par matière, examens liés, révisions.",
     modules: [mod("binder", "Cours"), mod("exams"), mod("tasks", "Révisions"), mod("agenda"), mod("time", "Temps de travail")],
   },
   {

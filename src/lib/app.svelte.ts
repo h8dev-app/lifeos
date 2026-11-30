@@ -63,6 +63,8 @@ export const app = $state({
   openProjectId: null as string | null,
   /** Tasks view: show only this project ("" = all). */
   taskProjectFilter: "",
+  /** Quick habit log dialog: undefined = closed, null = choose the habit, else that category. */
+  quickEntry: undefined as string | null | undefined,
   /** Widgets pinned on the screen (see src-tauri/src/widgets.rs). */
   screenWidgets: [] as string[],
 });

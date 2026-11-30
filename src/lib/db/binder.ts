@@ -134,3 +134,11 @@ export async function deleteExam(id: string): Promise<void> {
   const now = nowIso();
   await db.execute("UPDATE exams SET deleted_at = $1, updated_at = $1 WHERE id = $2", [now, id]);
 }
+
+/** Add notes to an exam's revision list (already linked ones are kept). */
+export async function linkNotesToExam(examId: string, noteIds: string[]): Promise<void> {
+  const db = await getDb();
+  for (const id of new Set(noteIds)) {
+    await db.execute("INSERT OR IGNORE INTO exam_notes (exam_id, note_id) VALUES ($1, $2)", [examId, id]);
+  }
+}

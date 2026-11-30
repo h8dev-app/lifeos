@@ -64,10 +64,8 @@ export function parseInput(input: string, categories: Category[]): ParseResult {
       message: `Catégorie « ${head} » inconnue. Crée-la avec /cat ${head}`,
     };
   }
+  // "/sport" alone logs the habit for today, without details.
   const data = parseFields(rest, category.schema.fields);
-  if (Object.keys(data).length === 0) {
-    return { kind: "error", message: `Rien à enregistrer pour ${category.name}.` };
-  }
   return { kind: "entry", category, data };
 }
 

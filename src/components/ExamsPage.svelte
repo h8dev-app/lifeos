@@ -69,7 +69,7 @@
 {#if exams.length === 0}
   <div class="empty">
     <Icon name="graduation-cap" size={28} />
-    <p>Ajoute tes examens : date, matière, et les cours du classeur à réviser. « Réviser » ouvrira le classeur sur ces pages.</p>
+    <p>Ajoute tes examens : date, catégorie, et les notes de cours à réviser. « Réviser » affiche ces notes.</p>
   </div>
 {/if}
 
@@ -93,7 +93,7 @@
           <p class="muted small">Aucun cours lié. <button class="link" onclick={() => (dialog = { exam: e })}>Lier des cours</button></p>
         {/if}
       </div>
-      <button class="revise" disabled={!e.noteIds.length} onclick={() => onrevise(e)} title="Ouvrir le classeur sur les cours liés">
+      <button class="revise" disabled={!e.noteIds.length} onclick={() => onrevise(e)} title="Voir les notes de cours liées">
         <Icon name="book-open" size={15} /> Réviser
       </button>
     </article>

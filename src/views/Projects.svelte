@@ -25,7 +25,8 @@
   import { onEscape } from "../lib/overlay";
   import CategoryIcon from "../components/CategoryIcon.svelte";
   import BacklogPage from "../components/BacklogPage.svelte";
-  import BinderPage from "../components/BinderPage.svelte";
+  import CourseNotes from "../components/CourseNotes.svelte";
+  import QuickEntry from "../components/QuickEntry.svelte";
   import ExamsPage from "../components/ExamsPage.svelte";
   import { listExams, listSections } from "../lib/db/binder";
   import { countdown, sortExams, type BinderSection, type Exam } from "../lib/projects/binder";
@@ -55,6 +56,8 @@
   let binderInfo = $state<{ sections: BinderSection[]; notes: number }>({ sections: [], notes: 0 });
   let projExams = $state<Exam[]>([]);
   let revise = $state<{ ids: string[]; title: string } | null>(null);
+  /** Quick habit log: category id (undefined = closed). */
+  let quickFor = $state<string | undefined>(undefined);
   let projectDialog = $state<{ project: Project | null } | null>(null);
   let taskDialog = $state<{ task: Task | null; milestoneId: string | null } | null>(null);
   let eventDialog = $state(false);
@@ -201,8 +204,20 @@
   async function updateAllModules(p: Project, modules: ProjectModule[]) {
     await run(() => setProjectModules(p.id, modules));
     await guard(() => loadDetail({ ...p, modules }));
-    say("Classeur de cours et examens ajoutés au projet.", "ok");
+    say("Notes de cours par catégorie et examens ajoutés au projet.", "ok");
   }
+
+  // A habit was logged (here or from the bar): goals and habits update.
+  $effect(() => {
+    void app.recent;
+    untrack(() => {
+      if (open && (hasModule(open.modules, "goals") || hasModule(open.modules, "habits"))) {
+        const p = open;
+        guard(async () => { projEntries = await listEntriesBetween(entriesSince(p).toISOString(), new Date().toISOString()); });
+      }
+      guard(reload);
+    });
+  });
 
   // Leaving the binder ends the revision of an exam.
   $effect(() => { if (section !== "binder") untrack(() => (revise = null)); });
@@ -457,8 +472,8 @@
       {#if needsCourseUpgrade(open.modules)}
         <div class="upgrade">
           <Icon name="book-open" size={16} />
-          <span><strong>Nouveau :</strong> range tes cours dans un classeur par matière, et lie-les à tes examens. Tes notes restent les mêmes.</span>
-          <button onclick={() => updateAllModules(open, upgradeToCourses(open.modules))}>Passer au classeur</button>
+          <span><strong>Nouveau :</strong> classe tes notes de cours par matière et lie-les à tes examens. Tes notes restent les mêmes.</span>
+          <button onclick={() => updateAllModules(open, upgradeToCourses(open.modules))}>Activer</button>
         </div>
       {/if}
       <div class="overview">
@@ -476,7 +491,7 @@
     <div class="sum-head"><Icon name={MODULE_TYPES[m.type].icon} size={15} /><span>{moduleTitle(m)}</span></div>
     <div class="sum-body">
       {#if m.type === "binder"}
-        <p class="big">{binderInfo.notes} <small>page{binderInfo.notes > 1 ? "s" : ""} de cours</small></p>
+        <p class="big">{binderInfo.notes} <small>note{binderInfo.notes > 1 ? "s" : ""} de cours</small></p>
         <p class="muted ellipsis">{binderInfo.sections.length ? binderInfo.sections.map((s) => s.name).join(" · ") : "Aucune matière"}</p>
         <div class="mini-tabs">{#each binderInfo.sections.slice(0, 8) as s (s.id)}<span style:background={s.color}></span>{/each}</div>
       {:else if m.type === "exams"}
@@ -506,11 +521,17 @@
           <p class="goal-line"><span>{g.label}</span><span class="muted">{pct} %</span></p>
           <span class="bar"><span style:width="{pct}%" style:background={pct >= 100 ? "var(--ok)" : p.color}></span></span>
         {:else}<p class="muted">Aucun objectif chiffré.</p>{/each}
+        {#if m.goals?.[0]}
+          <button class="link log" onclick={(e) => { e.stopPropagation(); quickFor = m.goals![0].categoryId; }}><Icon name="check" size={12} /> Noter une séance</button>
+        {/if}
       {:else if m.type === "habits"}
         {#each (m.categoryIds ?? []).slice(0, 3) as cid (cid)}
           {@const cat = app.categories.find((c) => c.id === cid)}
           {#if cat}<p class="goal-line"><span>{cat.name}</span><span class="muted">{app.streaks.find((s) => s.categoryId === cid)?.current ?? 0} j d'affilée</span></p>{/if}
         {:else}<p class="muted">Aucune habitude suivie.</p>{/each}
+        {#if m.categoryIds?.[0]}
+          <button class="link log" onclick={(e) => { e.stopPropagation(); quickFor = m.categoryIds![0]; }}><Icon name="check" size={12} /> Noter</button>
+        {/if}
       {:else if m.type === "agenda"}
         {@const next = events[0]}
         <p class="big-text">{next ? next.title : "Rien de prévu"}</p>
@@ -573,7 +594,7 @@
     </div>
 
     {#if m.type === "binder"}
-      <BinderPage project={p} revise={revise?.ids ?? null} reviseTitle={revise?.title ?? ""}
+      <CourseNotes project={p} revise={revise?.ids ?? null} reviseTitle={revise?.title ?? ""}
         onclearrevise={() => (revise = null)} onchange={() => guard(() => loadDetail(p))} />
 
     {:else if m.type === "exams"}
@@ -644,6 +665,7 @@
             <div class="gline">
               <span class="gname">{#if pct >= 100}<Icon name="trophy" size={14} />{/if} {g.label}</span>
               <span class="gval"><strong>{fmtNum(value)}</strong> / {fmtNum(g.target)} {unit}</span>
+              <button class="small-btn" onclick={() => (quickFor = g.categoryId)} title="Noter une séance ({cat?.name ?? ''})"><Icon name="check" size={13} /> Noter</button>
               <button class="icon-btn del" onclick={() => removeGoal(p, g.id)} title="Supprimer l'objectif" aria-label="Supprimer l'objectif"><Icon name="x" size={13} /></button>
             </div>
             <span class="bar"><span style:width="{pct}%" style:background={pct >= 100 ? "var(--ok)" : p.color}></span></span>
@@ -687,6 +709,7 @@
               <span class="hname">{cat.name}</span>
               <span class="muted small">{week} cette semaine{streak ? ` · ${streak.current} j d'affilée` : ""}</span>
               {#if last}<span class="hlast">{formatEntryData(cat, last.data)}</span>{/if}
+              <button class="small-btn" onclick={() => (quickFor = cid)} title="Noter {cat.name} aujourd'hui"><Icon name="check" size={13} /> Noter</button>
               <button class="icon-btn del" onclick={() => updateModule(p, "habits", { categoryIds: (m.categoryIds ?? []).filter((x) => x !== cid) })}
                 title="Ne plus suivre" aria-label="Ne plus suivre {cat.name}"><Icon name="x" size={13} /></button>
             </li>
@@ -806,6 +829,9 @@
   </div>
 {/snippet}
 
+{#if quickFor !== undefined}
+  <QuickEntry categoryId={quickFor} onclose={() => (quickFor = undefined)} />
+{/if}
 {#if projectDialog}
   <ProjectDialog project={projectDialog.project} onsave={saveProject}
     ondelete={projectDialog.project ? removeProject : undefined} oncancel={() => (projectDialog = null)} />
@@ -905,6 +931,7 @@
   .mini-days { display: flex; align-items: flex-end; gap: 4px; height: 34px; }
   .mini-days > span { flex: 1; height: 100%; display: flex; align-items: flex-end; background: var(--surface); border-radius: 3px; overflow: hidden; }
   .mini-days > span > span { display: block; width: 100%; }
+  .sum .log { margin-top: auto; }
   .sum .link {
     align-self: flex-start; padding: 3px 9px; font-size: 12px; border-radius: 7px;
   }

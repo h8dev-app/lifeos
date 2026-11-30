@@ -7,7 +7,7 @@
   import { UNFILED, type BinderNote, type BinderSection, type Exam } from "../lib/projects/binder";
   import { today } from "../lib/dates";
 
-  // Create or edit an exam: date, subject (a binder divider), course notes to revise.
+  // Create or edit an exam: date, category (subject), course notes to revise.
   let { exam = null, sections, notes, onsave, ondelete, oncancel }: {
     exam?: Exam | null;
     sections: BinderSection[];
@@ -73,17 +73,17 @@
         <label class="field"><span class="label">Date</span><input type="date" bind:value={day} /></label>
         <label class="field narrow"><span class="label">Heure</span><input type="time" bind:value={time} /></label>
         <div class="field">
-          <span class="label">Matière</span>
-          <Select label="Matière" bind:value={section} options={[
+          <span class="label">Catégorie</span>
+          <Select label="Catégorie" bind:value={section} options={[
             { value: "", label: "Aucune" },
             ...sections.map((s) => ({ value: s.id, label: s.name, color: s.color })),
           ]} />
         </div>
       </div>
 
-      <span class="label">Cours à réviser <small>({linked.length} page{linked.length > 1 ? "s" : ""})</small></span>
+      <span class="label">Notes de cours à réviser <small>({linked.length})</small></span>
       {#if groups.length === 0}
-        <p class="hint">Aucune note de cours dans le classeur pour l'instant.</p>
+        <p class="hint">Aucune note de cours dans ce projet pour l'instant.</p>
       {:else}
         <div class="notes">
           {#each groups as g (g.id)}

@@ -253,9 +253,11 @@
     <p class="memo-ro">{str("text") || "Post-it vide."}</p>
   {/if}
 {:else if block.type === "streaks"}
-  {#if app.streaks.length}<Streaks />{:else}<p class="empty">Aucune série. Enregistre une habitude deux jours de suite.</p>{/if}
+  {#if app.streaks.length}<Streaks />{:else}<p class="empty">Aucune série. Note une habitude deux jours de suite.</p>{/if}
+  <button class="log" onclick={() => (app.quickEntry = null)}><Icon name="check" size={13} /> Noter une habitude</button>
 {:else if block.type === "entries"}
   <RecentEntries {entries} categories={app.categories} ondelete={remove} bare />
+  <button class="log" onclick={() => (app.quickEntry = str("category") || null)}><Icon name="check" size={13} /> Noter</button>
 {:else if block.type === "activity"}
   <ActivitySummary bare />
 {:else if block.type === "stats"}
@@ -298,6 +300,11 @@
     width: 100%; height: calc(100% - 4px); min-height: 60px; resize: none; border: none; outline: none; background: none;
     color: var(--text); font: inherit; font-size: 15px; line-height: 1.5;
   }
+  .log {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 11px; border-radius: 8px; font-size: 13px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+  }
+  .log:hover { border-color: var(--accent); }
   .memo-ro { margin: 0; white-space: pre-wrap; font-size: 15px; line-height: 1.5; }
   .note-edit { font-family: var(--mono); font-size: 13px; min-height: 160px; height: calc(100% - 40px); }
   .note-btn {

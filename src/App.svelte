@@ -7,6 +7,7 @@
   import Dashboard from "./views/Dashboard.svelte";
   import Tasks from "./views/Tasks.svelte";
   import Projects from "./views/Projects.svelte";
+  import QuickEntry from "./components/QuickEntry.svelte";
   import Notes from "./views/Notes.svelte";
   import Settings from "./views/Settings.svelte";
   import Activity from "./views/Activity.svelte";
@@ -40,7 +41,7 @@
   import { parseNoteArgs } from "./lib/notes/markdown";
   import { parseCatArgs, parseInput } from "./lib/parsing/slash";
   import { parseTaskArgs } from "./lib/parsing/task";
-  import { formatEntryData } from "./lib/format";
+  import { entryToast } from "./lib/format";
   import { formatDay, parseDateWord } from "./lib/dates";
   import { parseTabs } from "./lib/ui/tabs";
 
@@ -58,7 +59,7 @@
       switch (r.kind) {
         case "entry":
           await addEntry(r.category.id, r.data);
-          say(`${r.category.name} : ${formatEntryData(r.category, r.data)}`, "ok");
+          say(entryToast(r.category, r.data), "ok");
           await reloadEntries();
           return true;
         case "builtin":
@@ -119,7 +120,7 @@
       await addEntry(p.categoryId, p.data, "ai", p.occurredAt);
       app.pending = null;
       await reloadEntries();
-      if (category) say(`${category.name} : ${formatEntryData(category, p.data)}`, "ok");
+      if (category) say(entryToast(category, p.data), "ok");
     });
     bar.focus();
   }
@@ -352,6 +353,9 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#if app.quickEntry !== undefined}
+  <QuickEntry categoryId={app.quickEntry} onclose={() => (app.quickEntry = undefined)} />
+{/if}
 {#if app.help !== null}
   <HelpDialog {commands} focus={app.help}
     onpick={(text) => { app.help = null; bar.fill(text); }}

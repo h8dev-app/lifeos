@@ -42,3 +42,9 @@ export function formatEntryData(category: Category, data: EntryData): string {
     .map((k) => formatValue(fields.find((f) => f.key === k), data[k]))
     .join(" · ");
 }
+
+/** Toast after logging a habit: "Sport : salle · 1 h 30", or "Sport : noté pour aujourd'hui". */
+export function entryToast(category: Category, data: EntryData): string {
+  const details = formatEntryData(category, data);
+  return `${category.name} : ${details || "noté pour aujourd'hui"}`;
+}

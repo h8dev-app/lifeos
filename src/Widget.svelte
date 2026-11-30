@@ -11,6 +11,7 @@
   import { app, reloadEntries, reloadProjects, reloadTasks } from "./lib/app.svelte";
   import { listen } from "@tauri-apps/api/event";
   import BlockDialog from "./components/BlockDialog.svelte";
+  import QuickEntry from "./components/QuickEntry.svelte";
   import { loadSettings, reloadStoreFromDisk } from "./lib/settings";
   import { applyAppearance } from "./lib/theme";
   import { listBlocks, saveBlockContent } from "./lib/db/blocks";
@@ -131,6 +132,9 @@
   <span class="resize" title="Redimensionner" onpointerdown={(e) => { e.preventDefault(); win.startResizeDragging("SouthEast"); }}></span>
 </div>
 
+{#if app.quickEntry !== undefined}
+  <QuickEntry categoryId={app.quickEntry} onclose={() => (app.quickEntry = undefined)} />
+{/if}
 {#if settings && block}
   <BlockDialog {block} onsave={(b) => { settings = false; saveContent(b); }} oncancel={() => (settings = false)} />
 {/if}

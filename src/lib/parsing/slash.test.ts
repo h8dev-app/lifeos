@@ -116,7 +116,8 @@ describe("parseInput — other kinds", () => {
     expect(parseInput("", categories).kind).toBe("error");
     expect(parseInput("/", categories).kind).toBe("error");
     expect(parseInput("/inconnu truc", categories).kind).toBe("error");
-    expect(parseInput("/sport", categories).kind).toBe("error");
+    // "/sport" alone logs the habit (no details).
+    expect(parseInput("/sport", categories)).toMatchObject({ kind: "entry", data: {} });
   });
 });
 
