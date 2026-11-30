@@ -25,6 +25,10 @@
   import { onEscape } from "../lib/overlay";
   import CategoryIcon from "../components/CategoryIcon.svelte";
   import BacklogPage from "../components/BacklogPage.svelte";
+  import BinderPage from "../components/BinderPage.svelte";
+  import ExamsPage from "../components/ExamsPage.svelte";
+  import { listExams, listSections } from "../lib/db/binder";
+  import { countdown, sortExams, type BinderSection, type Exam } from "../lib/projects/binder";
   import { listStories } from "../lib/db/stories";
   import { backlogTotals, recommendedOrder, type Story } from "../lib/projects/backlog";
   import { formatHours, schedule } from "../lib/projects/schedule";
@@ -32,7 +36,8 @@
   import { listEntriesBetween, type RecentEntry } from "../lib/db/entries";
   import { formatEntryData } from "../lib/format";
   import {
-    goalMetrics, goalPct, goalStart, goalValue, hasModule, MODULE_TYPES, moduleTitle, PERIOD_LABELS,
+    goalMetrics, goalPct, goalStart, goalValue, hasModule, MODULE_TYPES, moduleTitle, needsCourseUpgrade, PERIOD_LABELS,
+    upgradeToCourses,
     type GoalPeriod, type ModuleType, type ProjectModule,
   } from "../lib/projects/modules";
   import {
@@ -46,6 +51,10 @@
   /** Module page shown inside a project (null = the project's overview). */
   let section = $state<ModuleType | null>(null);
   let stories = $state<Story[]>([]);
+  // Course binder and exams (summaries; revision = exam's pages in the binder).
+  let binderInfo = $state<{ sections: BinderSection[]; notes: number }>({ sections: [], notes: 0 });
+  let projExams = $state<Exam[]>([]);
+  let revise = $state<{ ids: string[]; title: string } | null>(null);
   let projectDialog = $state<{ project: Project | null } | null>(null);
   let taskDialog = $state<{ task: Task | null; milestoneId: string | null } | null>(null);
   let eventDialog = $state(false);
@@ -163,6 +172,11 @@
 
   async function loadDetail(p: Project) {
     stories = hasModule(p.modules, "backlog") ? await listStories(p.id) : [];
+    projExams = hasModule(p.modules, "exams") ? await listExams(p.id) : [];
+    if (hasModule(p.modules, "binder")) {
+      const [secs, all] = await Promise.all([listSections(p.id), listNotes()]);
+      binderInfo = { sections: secs, notes: p.notesFolder ? all.filter((n) => n.folder === p.notesFolder).length : 0 };
+    }
     if (hasModule(p.modules, "goals") || hasModule(p.modules, "habits")) {
       projEntries = await listEntriesBetween(entriesSince(p).toISOString(), new Date().toISOString());
     }
@@ -182,6 +196,16 @@
     const modules = p.modules.map((m) => (m.type === type ? { ...m, ...patch } : m));
     await run(() => setProjectModules(p.id, modules));
   }
+
+  /** Replace every module at once (course upgrade). */
+  async function updateAllModules(p: Project, modules: ProjectModule[]) {
+    await run(() => setProjectModules(p.id, modules));
+    await guard(() => loadDetail({ ...p, modules }));
+    say("Classeur de cours et examens ajoutés au projet.", "ok");
+  }
+
+  // Leaving the binder ends the revision of an exam.
+  $effect(() => { if (section !== "binder") untrack(() => (revise = null)); });
 
   const fmtNum = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 
@@ -430,6 +454,13 @@
       </div>
     {:else}
       {#if open.description}<p class="pdesc">{open.description}</p>{/if}
+      {#if needsCourseUpgrade(open.modules)}
+        <div class="upgrade">
+          <Icon name="book-open" size={16} />
+          <span><strong>Nouveau :</strong> range tes cours dans un classeur par matière, et lie-les à tes examens. Tes notes restent les mêmes.</span>
+          <button onclick={() => updateAllModules(open, upgradeToCourses(open.modules))}>Passer au classeur</button>
+        </div>
+      {/if}
       <div class="overview">
         {#each open.modules as m, i (m.type)}{@render summary(open, m, i)}{/each}
       </div>
@@ -444,7 +475,15 @@
     onclick={() => (section = m.type)} onkeydown={(e) => e.key === "Enter" && (section = m.type)}>
     <div class="sum-head"><Icon name={MODULE_TYPES[m.type].icon} size={15} /><span>{moduleTitle(m)}</span></div>
     <div class="sum-body">
-      {#if m.type === "backlog"}
+      {#if m.type === "binder"}
+        <p class="big">{binderInfo.notes} <small>page{binderInfo.notes > 1 ? "s" : ""} de cours</small></p>
+        <p class="muted ellipsis">{binderInfo.sections.length ? binderInfo.sections.map((s) => s.name).join(" · ") : "Aucune matière"}</p>
+        <div class="mini-tabs">{#each binderInfo.sections.slice(0, 8) as s (s.id)}<span style:background={s.color}></span>{/each}</div>
+      {:else if m.type === "exams"}
+        {@const nextExam = sortExams(projExams, today()).upcoming[0]}
+        <p class="big-text">{nextExam ? nextExam.title : "Aucun examen à venir"}</p>
+        <p class="muted">{nextExam ? `${formatDay(nextExam.day)} · ${countdown(nextExam.day, today())}` : `${projExams.length} au total`}</p>
+      {:else if m.type === "backlog"}
         {@const bt = backlogTotals(stories)}
         {@const plan = schedule(recommendedOrder(stories).order, { start: today(), maxPerDay: m.hoursPerDay ?? 4, weekends: m.weekends === true })}
         <p class="big">{bt.open} <small>stor{bt.open > 1 ? "ies" : "y"} à faire</small></p>
@@ -512,7 +551,7 @@
 
 {#snippet module(p: Project, m: ProjectModule)}
   <div class="panel glass" class:grow-panel={m.type === "tasks" || m.type === "backlog"}>
-    <div class="ph" class:bare={m.type === "backlog"}>
+    <div class="ph" class:bare={m.type === "backlog" || m.type === "binder" || m.type === "exams"}>
       <!-- The page's title is already in the toolbar. -->
       <span class="grow"></span>
       {#if m.type === "tasks"}
@@ -533,7 +572,15 @@
       {/if}
     </div>
 
-    {#if m.type === "backlog"}
+    {#if m.type === "binder"}
+      <BinderPage project={p} revise={revise?.ids ?? null} reviseTitle={revise?.title ?? ""}
+        onclearrevise={() => (revise = null)} onchange={() => guard(() => loadDetail(p))} />
+
+    {:else if m.type === "exams"}
+      <ExamsPage project={p} onchange={() => guard(() => loadDetail(p))}
+        onrevise={(e) => { revise = { ids: e.noteIds, title: e.title }; section = "binder"; }} />
+
+    {:else if m.type === "backlog"}
       <BacklogPage project={p} module={m} onmodule={(patch) => updateModule(p, "backlog", patch)}
         onchange={() => guard(async () => { await reload(); stories = await listStories(p.id); })} />
 
@@ -828,6 +875,13 @@
   /* detail: overview of module cards, then a page per module */
   .crumb { padding: 0; border: none; background: none; color: var(--text-muted); font-size: 12px; justify-content: flex-start; }
   .crumb:hover { color: var(--accent); }
+  .upgrade {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; font-size: 14px;
+    background: var(--accent-faint); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .upgrade :global(svg) { color: var(--accent); flex-shrink: 0; }
+  .upgrade span { flex: 1; }
+  .upgrade button { padding: 7px 14px; border-radius: 9px; border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; }
   .pdesc { margin: 0; padding: 0 4px; color: var(--text-muted); font-size: 14px; }
   .overview {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;
@@ -846,6 +900,8 @@
   .big-text { font-size: 15px; font-weight: 600; }
   .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .goal-line { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .mini-tabs { display: flex; gap: 4px; }
+  .mini-tabs span { width: 22px; height: 8px; border-radius: 0 4px 4px 0; }
   .mini-days { display: flex; align-items: flex-end; gap: 4px; height: 34px; }
   .mini-days > span { flex: 1; height: 100%; display: flex; align-items: flex-end; background: var(--surface); border-radius: 3px; overflow: hidden; }
   .mini-days > span > span { display: block; width: 100%; }

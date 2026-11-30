@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  goalMetrics, goalPct, goalStart, goalValue, legacyModules, moduleTitle, normalizeModules, templateModules, type Goal,
+  goalMetrics, goalPct, goalStart, goalValue, legacyModules, moduleTitle, needsCourseUpgrade, normalizeModules, templateModules,
+  upgradeToCourses, type Goal,
 } from "./modules";
 import type { Category } from "../types";
 
@@ -75,5 +76,21 @@ describe("project modules", () => {
       { field: "distance_km", label: "Distance", unit: "km" },
       { field: "duration_min", label: "Durée", unit: "min" },
     ]);
+  });
+
+  it("older course projects move to the binder and exams", () => {
+    const old = normalizeModules([
+      { type: "tasks", title: "Révisions" }, { type: "milestones", title: "Examens" }, { type: "agenda" },
+      { type: "notes", title: "Cours" }, { type: "time", title: "Temps de travail" },
+    ]);
+    expect(needsCourseUpgrade(old)).toBe(true);
+    const up = upgradeToCourses(old);
+    expect(up.map((m) => `${m.type}:${m.title ?? ""}`)).toEqual(
+      ["tasks:Révisions", "exams:", "agenda:", "binder:Cours", "time:Temps de travail"],
+    );
+    expect(needsCourseUpgrade(up)).toBe(false);
+    expect(needsCourseUpgrade(templateModules("dev"))).toBe(false);
+    // Only notes named "Cours": exams are added after the binder.
+    expect(upgradeToCourses(normalizeModules([{ type: "notes", title: "Cours" }])).map((m) => m.type)).toEqual(["binder", "exams"]);
   });
 });

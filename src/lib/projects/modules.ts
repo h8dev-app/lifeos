@@ -7,7 +7,8 @@ import type { IconName } from "../ui/iconNames";
 import type { Category, EntryData } from "../types";
 
 export type ModuleType =
-  | "backlog" | "tasks" | "milestones" | "goals" | "habits" | "agenda" | "notes" | "time" | "github" | "links" | "claude";
+  | "binder" | "exams" | "backlog" | "tasks" | "milestones" | "goals" | "habits" | "agenda" | "notes" | "time" | "github"
+  | "links" | "claude";
 
 export type GoalPeriod = "total" | "week" | "month";
 
@@ -41,6 +42,14 @@ export interface ProjectModule {
 }
 
 export const MODULE_TYPES: Record<ModuleType, { label: string; icon: IconName; desc: string; side: boolean }> = {
+  binder: {
+    label: "Classeur", icon: "book-open", side: false,
+    desc: "Tes notes de cours rangées par matière, dans un classeur dont les pages tournent.",
+  },
+  exams: {
+    label: "Examens", icon: "graduation-cap", side: false,
+    desc: "Les examens par matière, avec les notes de cours à réviser et le compte à rebours.",
+  },
   backlog: {
     label: "Backlog", icon: "list-ordered", side: false,
     desc: "User stories : priorité, estimation, dépendances, et l'ordre conseillé pour les faire.",
@@ -81,8 +90,8 @@ export const TEMPLATES: ProjectTemplate[] = [
     modules: [mod("goals"), mod("habits"), mod("milestones", "Étapes"), mod("agenda", "Séances et compétitions"), mod("notes", "Carnet")],
   },
   {
-    id: "studies", label: "Études", icon: "graduation-cap", desc: "Révisions, examens, cours, temps de travail.",
-    modules: [mod("tasks", "Révisions"), mod("milestones", "Examens"), mod("agenda"), mod("notes", "Cours"), mod("time", "Temps de travail")],
+    id: "studies", label: "Cours", icon: "graduation-cap", desc: "Classeur de cours par matière, examens liés, révisions.",
+    modules: [mod("binder", "Cours"), mod("exams"), mod("tasks", "Révisions"), mod("agenda"), mod("time", "Temps de travail")],
   },
   {
     id: "perso", label: "Perso", icon: "heart", desc: "Tâches, étapes, agenda, notes et liens.",
@@ -184,3 +193,27 @@ export const PERIOD_LABELS: Record<GoalPeriod, string> = {
   week: "cette semaine",
   month: "ce mois-ci",
 };
+
+// ------------------------------------------------------------ course projects made before the binder
+
+/** A project from the older "Études" template: notes named "Cours" or milestones named "Examens", no binder yet. */
+export function needsCourseUpgrade(modules: ProjectModule[]): boolean {
+  if (hasModule(modules, "binder")) return false;
+  return modules.some((m) => (m.type === "notes" && /cours/i.test(m.title ?? "")) || (m.type === "milestones" && /exam/i.test(m.title ?? "")));
+}
+
+/**
+ * Same project with the course binder and exams: the "Cours" notes module
+ * becomes the binder (same notes, same name), "Examens" milestones become
+ * the exams module. Other modules are kept as they are.
+ */
+export function upgradeToCourses(modules: ProjectModule[]): ProjectModule[] {
+  const out = modules.map((m): ProjectModule => {
+    if (m.type === "notes" && /cours/i.test(m.title ?? "")) return { type: "binder", title: m.title };
+    if (m.type === "milestones" && /exam/i.test(m.title ?? "") && !hasModule(modules, "exams")) return { type: "exams", title: null };
+    return m;
+  });
+  if (!hasModule(out, "binder")) out.unshift({ type: "binder", title: "Cours" });
+  if (!hasModule(out, "exams")) out.splice(out.findIndex((m) => m.type === "binder") + 1, 0, { type: "exams", title: null });
+  return out;
+}

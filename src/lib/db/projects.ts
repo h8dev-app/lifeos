@@ -160,3 +160,9 @@ export async function deleteMilestone(id: string): Promise<void> {
   await db.execute("UPDATE milestones SET deleted_at = $1, updated_at = $1 WHERE id = $2", [now, id]);
   await db.execute("UPDATE tasks SET milestone_id = NULL, updated_at = $1 WHERE milestone_id = $2", [now, id]);
 }
+
+/** Folder of the project's notes (created on first course page). */
+export async function setProjectNotesFolder(id: string, folder: string): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE projects SET notes_folder = $1, updated_at = $2 WHERE id = $3", [folder, nowIso(), id]);
+}

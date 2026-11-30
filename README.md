@@ -246,3 +246,7 @@ Bouton « Ajouter un bloc » sur l'accueil : horloge, agenda (jour, 3 jours, sem
 La fiche d'un projet montre une carte par module (l'essentiel et un lien « Ouvrir ») ; chaque module a sa page.
 
 Backlog (projets de développement) : user stories avec récit « En tant que …, je veux …, afin de … », critères d'acceptation, priorité MoSCoW, temps de travail estimé (1 h, ½ journée, 1 journée… une journée = 7 h), date de début facultative, statut et dépendances. Onglet **Planning** : les stories sur une frise, dans l'ordre conseillé (chacune après celles dont elle dépend, puis par priorité), longueur = temps estimé au rythme choisi (heures par jour sur le projet, week-ends ou non), et une jauge de charge par jour qui montre quand des stories s'empilent. Onglet **Tableau** : création et édition rapide. Une story peut devenir une tâche du projet.
+
+## Classeur de cours et examens
+
+Projets de type **Cours** : un classeur à anneaux par projet. Un intercalaire coloré par matière, les notes de cours comme pages (deux par deux, les pages tournent en 3D, flèches ← → ou clic sur un intercalaire). La vue **Ranger** classe les notes par matière (glisser-déposer, plusieurs à la fois). Le module **Examens** : date, heure, matière, notes de cours liées, compte à rebours, note obtenue ; « Réviser » ouvre le classeur sur les pages liées. Un projet de cours plus ancien passe au classeur en un clic (bandeau sur sa fiche), sans changer ses notes.

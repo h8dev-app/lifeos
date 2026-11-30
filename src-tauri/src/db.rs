@@ -74,6 +74,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0010_story_category.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 11,
+            description: "binder_exams",
+            sql: include_str!("../migrations/0011_binder_exams.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
