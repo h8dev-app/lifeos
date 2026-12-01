@@ -2565,6 +2565,7 @@ dependencies = [
 name = "lifeos"
 version = "0.20.0"
 dependencies = [
+ "gtk",
  "keyring",
  "portable-pty",
  "reqwest 0.12.28",

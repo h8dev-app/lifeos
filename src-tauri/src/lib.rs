@@ -6,6 +6,7 @@
 //! All app logic lives in TypeScript under `src/`.
 
 mod db;
+mod island;
 mod local_fetch;
 mod overlay;
 mod wallpaper;
@@ -30,10 +31,41 @@ const SHORTCUT: &str = "Ctrl+Alt+Space";
 pub fn run() {
     let context = tauri::generate_context!();
     let args: Vec<String> = std::env::args().collect();
+    if island::island_arg(&args) {
+        return run_island(context);
+    }
     match widgets::widget_arg(&args) {
         Some(kind) => run_widget(context, kind),
         None => run_main(context),
     }
+}
+
+/// The notification process (`lifeos --island`, see island.rs): one small
+/// window per screen, the settings (theme); no database, no tray.
+fn run_island(mut context: tauri::Context) {
+    context.config_mut().app.windows.clear();
+    tauri::Builder::default()
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .invoke_handler(tauri::generate_handler![
+            island::island_ready,
+            island::island_hide,
+            island::island_dismiss,
+            widgets::widget_open_app
+        ])
+        .setup(|app| {
+            island::setup_island(app);
+            Ok(())
+        })
+        .build(context)
+        .expect("error while running the LifeOS notifications")
+        // No window until the first note: stay alive anyway.
+        .run(|_, event| {
+            if let RunEvent::ExitRequested { api, code, .. } = event {
+                if code.is_none() {
+                    api.prevent_exit();
+                }
+            }
+        });
 }
 
 /// A screen widget process (`lifeos --widget agenda`, see widgets.rs):
@@ -91,6 +123,7 @@ fn run_main(context: tauri::Context) {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(pty::PtyState::default())
         .manage(widgets::Widgets::default())
+        .manage(island::Island::default())
         .invoke_handler(tauri::generate_handler![
             overlay::overlay_toggle,
             overlay::overlay_hide,
@@ -104,6 +137,7 @@ fn run_main(context: tauri::Context) {
             local_fetch::local_fetch,
             widgets::widget_open,
             widgets::widget_close,
+            island::island_notify,
             pty::command_exists,
             pty::pty_spawn,
             pty::pty_write,

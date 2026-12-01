@@ -1,6 +1,6 @@
 [package]
 name = "lifeos"
-version = "0.20.0"
+version = "0.21.0"
 description = "LifeOS - local-first life tracker overlay"
 authors = ["Henri"]
 edition = "2024"
@@ -30,6 +30,11 @@ tauri-plugin-notification = "2.8.1"
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
+
+# Island notifications: GTK window set override-redirect (island.rs).
+# Same version as the one Tauri already uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
 
 # See https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

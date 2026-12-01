@@ -343,7 +343,7 @@
     settingsReady.then(runGithubSync);
     const githubTimer = setInterval(runGithubSync, GITHUB_POLL_MS);
     // Agenda notifications, checked every 30 s while LifeOS runs (even hidden).
-    const remindTick = () => checkReminders().catch((e) => console.error("reminders", e));
+    const remindTick = () => checkReminders(app.settings.notifyStyle).catch((e) => console.error("reminders", e));
     remindTick();
     const reminderTimer = setInterval(remindTick, REMINDER_INTERVAL_MS);
     reloadNoteFolders().catch(() => {});

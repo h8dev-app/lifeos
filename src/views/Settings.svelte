@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "../components/Icon.svelte";
   import Scene from "../components/scenes/Scene.svelte";
+  import { notify } from "../lib/notify";
   import type { IconName } from "../lib/ui/iconNames";
   import { onMount } from "svelte";
   import { app, guard, reloadSettings, runGithubSync, say, toggleScreenWidget } from "../lib/app.svelte";
@@ -88,6 +89,20 @@
     refreshStatus();
   }
 
+  let testCount = 0;
+  /** A sample reminder in the chosen style (twice in a row shows the queue). */
+  function testNotify() {
+    testCount++;
+    const now = new Date();
+    notify({
+      title: testCount % 2 ? "Réunion de projet" : "Payer le loyer",
+      body: testCount % 2 ? "Rendez-vous · Salle B12" : "Pense-bête",
+      when: testCount % 2 ? `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` : "aujourd'hui",
+      icon: testCount % 2 ? "calendar" : "pin",
+      view: "agenda",
+    }, app.settings.notifyStyle).catch((e) => say(String(e), "error"));
+  }
+
   /** An ambiance: its colours and its scene behind LifeOS. */
   async function pickAmbiance(id: SceneId) {
     await guard(async () => { await saveSetting("theme", id); await saveSetting("backgroundMode", "scene"); });
@@ -125,6 +140,7 @@
     { id: "set-apparence", label: "Apparence", icon: "moon" },
     { id: "set-onglets", label: "Onglets", icon: "list" },
     { id: "set-widgets", label: "Widgets d'écran", icon: "picture-in-picture-2" },
+    { id: "set-notifs", label: "Notifications", icon: "bell" },
     { id: "set-demarrage", label: "Démarrage", icon: "flag" },
     { id: "set-bilan", label: "Bilan hebdomadaire", icon: "chart-column" },
     { id: "set-ia", label: "IA", icon: "sparkles" },
@@ -313,6 +329,21 @@
     {/each}
   </div>
 
+  <h2 id="set-notifs">Notifications</h2>
+  <p class="hint">Rappels de l'agenda (rendez-vous, pense-bêtes), même quand LifeOS est caché.</p>
+  <div class="providers">
+    {#each [
+      { id: "island", label: "Îlot en haut de l'écran", hint: "Une pilule qui s'ouvre en haut de chaque écran branché, aux couleurs de LifeOS" },
+      { id: "system", label: "Notifications du système", hint: "Celles de GNOME (bandeau et liste des notifications)" },
+    ] as m (m.id)}
+      <label class:active={app.settings.notifyStyle === m.id}>
+        <input type="radio" name="notifstyle" checked={app.settings.notifyStyle === m.id} onchange={() => set("notifyStyle", m.id)} />
+        <span><strong>{m.label}</strong><small>{m.hint}</small></span>
+      </label>
+    {/each}
+  </div>
+  <button class="test" onclick={testNotify}><Icon name="bell" size={14} /> Essayer</button>
+
   <h2 id="set-demarrage">Démarrage</h2>
   <label class="check">
     <input type="checkbox" checked={!!autostart} disabled={autostart === null || isDev}
@@ -487,6 +518,11 @@
   .tabs .mv:disabled { opacity: 0.3; cursor: default; }
   .widgets { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; }
   .providers { display: flex; flex-direction: column; gap: 6px; }
+  .test {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 7px 14px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .test:hover { border-color: var(--accent); }
   .providers label {
     display: flex; gap: 10px; align-items: center; padding: 10px 12px;
     background: var(--surface); border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer;

@@ -29,6 +29,8 @@ export interface Settings {
   backgroundMode: "wallpaper" | "transparent" | "scene";
   /** Veil over an ambiance's scene, 0 to 0.95. */
   sceneDim: number;
+  /** Reminders: "island" (top of every screen, app theme) or "system" (GNOME notifications). */
+  notifyStyle: string;
   /** Panel opacity, 0 (see-through) to 1 (opaque). */
   panelOpacity: number;
   /** Blur behind panels, in pixels (visible in wallpaper mode only). */
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: "theme",
   backgroundMode: "transparent",
   sceneDim: 0.15,
+  notifyStyle: "island",
   panelOpacity: 0.94,
   glassBlur: 0,
 };
