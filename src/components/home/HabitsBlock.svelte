@@ -73,4 +73,9 @@
   .habit:hover .more, .more:focus-visible { opacity: 1; }
   .more:hover { color: var(--text); background: var(--surface); }
   code { font-family: var(--mono); }
+  @container (max-height: 190px) {
+    .main { padding: 6px 4px; }
+    small { display: none; }
+    .sum { margin-bottom: 4px; }
+  }
 </style>

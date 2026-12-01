@@ -68,4 +68,6 @@
   .ev { position: absolute; top: 0; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 45%, transparent); }
   .mark { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--text); }
   .scale { display: flex; justify-content: space-between; font: var(--fs-2xs) var(--mono); color: var(--text-muted); }
+  /* Short block (small screen): the hours under the bar go. */
+  @container (max-height: 160px) { .scale { display: none; } .daybar { margin-bottom: 0; } }
 </style>
