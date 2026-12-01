@@ -19,7 +19,7 @@
   import { fetchRepoCommits, type RepoCommit } from "../lib/activity/github";
   import { loadAwDay } from "../lib/activity/activitywatch";
   import { formatSeconds } from "../lib/activity/timeline";
-  import { addDays, formatDay, today, toLocalDate } from "../lib/dates";
+  import { addDays, daysBetween, formatDay, today, toLocalDate } from "../lib/dates";
   import { formatMinutes, minutesOf, type AgendaEvent } from "../lib/agenda/agenda";
   import { priorityOf, STATUSES } from "../lib/tasks/board";
   import { onEscape } from "../lib/overlay";
@@ -391,12 +391,12 @@
   <!-- ------------------------------------------------------------ list -->
   <section class="list">
     <div class="toolbar glass">
-      <div class="seg" role="group" aria-label="Filtre">
-        <button class:on={filter === "active"} onclick={() => (filter = "active")}>En cours</button>
-        <button class:on={filter === "done"} onclick={() => (filter = "done")}>Finis</button>
-      </div>
+      <span class="ui-seg" role="group" aria-label="Filtre">
+        <button aria-pressed={filter === "active"} onclick={() => (filter = "active")}>En cours <span class="n">{app.projects.filter((p) => p.status !== "done").length}</span></button>
+        <button aria-pressed={filter === "done"} onclick={() => (filter = "done")}>Finis <span class="n">{app.projects.filter((p) => p.status === "done").length}</span></button>
+      </span>
       <span class="grow"></span>
-      <button class="primary" onclick={() => (projectDialog = { project: null })}><Icon name="plus" size={15} /> Nouveau projet</button>
+      <button class="ui-btn primary" onclick={() => (projectDialog = { project: null })}><Icon name="plus" size={15} /> Nouveau projet</button>
     </div>
 
     {#if shown.length === 0}
@@ -404,7 +404,7 @@
         <Icon name="briefcase" size={28} />
         <p>{filter === "done" ? "Aucun projet fini pour l'instant." : "Aucun projet. Crée-en un, ou tape /projet LifeOS."}</p>
         {#if filter === "active"}
-          <button class="primary" onclick={() => (projectDialog = { project: null })}><Icon name="plus" size={15} /> Nouveau projet</button>
+          <button class="ui-btn primary" onclick={() => (projectDialog = { project: null })}><Icon name="plus" size={15} /> Nouveau projet</button>
         {/if}
       </div>
     {:else}
@@ -422,7 +422,12 @@
             <span class="head">
               <span class="pic" style:background={p.color}>{#if p.icon}<Icon name={p.icon} size={16} />{/if}</span>
               <span class="pname">{p.name}</span>
-              <span class="status s-{p.status}">{statusLabel(p.status)}</span>
+              {#if p.dueDate && p.status !== "done"}
+                {@const left = daysBetween(today(), p.dueDate)}
+                <span class="ui-badge" class:warn={left >= 0 && left <= 14} class:danger={left < 0} title="Échéance {formatDay(p.dueDate)}">{left < 0 ? `${-left} j de retard` : left === 0 ? "aujourd'hui" : `J-${left}`}</span>
+              {:else}
+                <span class="ui-badge" class:ok={p.status === "done"}>{statusLabel(p.status)}</span>
+              {/if}
             </span>
             {#if p.description}<span class="desc">{p.description}</span>{/if}
             {#if withTasks || goal}
@@ -450,8 +455,8 @@
   {@const current = section ? open.modules.find((m) => m.type === section) : undefined}
   <section class="detail">
     <div class="toolbar glass">
-      <button class="icon-btn" onclick={() => (current ? (section = null) : (openId = null))}
-        title={current ? `Retour à ${open.name} (Échap)` : "Retour aux projets (Échap)"} aria-label="Retour"><Icon name="chevron-left" /></button>
+      <button class="ui-btn icon" onclick={() => (current ? (section = null) : (openId = null))}
+        title={current ? `Retour à ${open.name} (Échap)` : "Retour aux projets (Échap)"} aria-label="Retour"><Icon name="chevron-left" size={16} /></button>
       <span class="pic big" style:background={open.color}>{#if open.icon}<Icon name={open.icon} size={18} />{/if}</span>
       <div class="titles">
         {#if current}
@@ -468,7 +473,7 @@
       {/if}
       <span class="grow"></span>
       {#if !current}
-        <button onclick={() => (projectDialog = { project: open })} title="Nom, modules, couleur…"><Icon name="settings" size={15} /> Modifier</button>
+        <button class="ui-btn" onclick={() => (projectDialog = { project: open })} title="Nom, modules, couleur…"><Icon name="settings" size={15} /> Modifier</button>
       {/if}
     </div>
 
@@ -478,7 +483,7 @@
       <div class="empty glass">
         <Icon name="sparkles" size={26} />
         <p>Ce projet n'a encore aucun module. Choisis ce qu'il contient : backlog, tâches, objectifs, habitudes, agenda, notes, liens…</p>
-        <button class="primary" onclick={() => (projectDialog = { project: open })}><Icon name="plus" size={15} /> Ajouter des modules</button>
+        <button class="ui-btn primary" onclick={() => (projectDialog = { project: open })}><Icon name="plus" size={15} /> Ajouter des modules</button>
       </div>
     {:else}
       {#if open.description}<p class="pdesc">{open.description}</p>{/if}
@@ -864,16 +869,13 @@
   section { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
   .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); }
   .grow { flex: 1; }
-  button {
+  button:where(:not([class*="ui-"])) {
     display: inline-flex; align-items: center; gap: 6px;
     background: var(--surface); border: 1px solid var(--border); color: var(--text);
     border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 14px;
   }
-  button:disabled { opacity: 0.4; cursor: default; }
+  button:where(:not([class*="ui-"])):disabled { opacity: 0.4; cursor: default; }
   .primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
-  .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-  .seg button { border: none; border-radius: 0; background: transparent; color: var(--text-muted); }
-  .seg button.on { background: var(--surface-strong); color: var(--text); }
   .icon-btn { padding: 5px; border-color: transparent; background: none; color: var(--text-muted); }
   .icon-btn:hover { color: var(--text); background: var(--surface); }
   .muted { color: var(--text-muted); }
@@ -900,12 +902,8 @@
   .pic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: #fff; flex-shrink: 0; }
   .pic.big { width: 38px; height: 38px; border-radius: 10px; }
   .pname { flex: 1; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .status { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-strong); color: var(--text-muted); }
-  .status.s-active { color: var(--ok); }
-  .status.s-paused { color: var(--warn); }
   .desc { color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; }
   .bar { display: block; height: 6px; border-radius: 3px; background: var(--surface-strong); overflow: hidden; }
-  .bar.big { height: 8px; margin: 4px 0; }
   .bar span, .mini-bar span { display: block; height: 100%; border-radius: inherit; transition: width 400ms var(--ease); }
   .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text-muted); }
   .meta span { display: inline-flex; align-items: center; gap: 4px; }
@@ -957,12 +955,9 @@
   .titles { display: flex; flex-direction: column; }
   .titles h2 { margin: 0; font-size: 18px; }
   .sub { color: var(--text-muted); font-size: 12px; font-family: var(--mono); }
-  .cols { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; flex: 1; min-height: 0; }
-  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 2px; }
   .panel { padding: 14px 16px; border-radius: var(--radius); }
   .grow-panel { flex: 1; }
   .ph { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 8px; }
-  .cols.single { grid-template-columns: 1fr; max-width: 900px; width: 100%; margin: 0 auto; }
   .goals { gap: 12px; }
   .goals li { flex-direction: column; align-items: stretch; gap: 5px; }
   .gline { display: flex; align-items: center; gap: 8px; }
@@ -1028,4 +1023,5 @@
   .dbar { flex: 1; width: 100%; max-width: 28px; display: flex; align-items: flex-end; background: var(--surface); border-radius: 6px; overflow: hidden; }
   .dbar span { display: block; width: 100%; border-radius: 6px; transition: height 400ms var(--ease); }
   .dl { font-size: 11px; color: var(--text-muted); }
+  .ui-seg .n { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 </style>

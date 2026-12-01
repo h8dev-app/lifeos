@@ -328,7 +328,8 @@ input, textarea { transition: border-color var(--dur-fast) var(--ease), box-shad
 }
 .ui-seg button:hover { color: var(--text); }
 .ui-seg button[aria-pressed="true"],
-.ui-seg button[aria-checked="true"] { background: var(--surface-strong); color: var(--text); box-shadow: var(--e-1); }
+.ui-seg button[aria-checked="true"],
+.ui-seg button[aria-selected="true"] { background: var(--surface-strong); color: var(--text); box-shadow: var(--e-1); }
 
 /* Badges: small labels (due dates, states). */
 .ui-badge {

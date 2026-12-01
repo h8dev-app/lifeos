@@ -203,10 +203,10 @@
 
 <!-- ------------------------------------------------------------ header -->
 <div class="head">
-  <div class="seg" role="tablist" aria-label="Vue">
-    <button role="tab" aria-selected={tab === "table"} class:on={tab === "table"} onclick={() => (tab = "table")}><Icon name="list-ordered" size={14} /> Tableau</button>
-    <button role="tab" aria-selected={tab === "plan"} class:on={tab === "plan"} onclick={() => (tab = "plan")}><Icon name="calendar-clock" size={14} /> Planning</button>
-    <button role="tab" aria-selected={tab === "done"} class:on={tab === "done"} onclick={() => (tab = "done")}>Terminées{totals.done ? ` · ${totals.done}` : ""}</button>
+  <div class="ui-seg" role="tablist" aria-label="Vue">
+    <button role="tab" aria-selected={tab === "table"} onclick={() => (tab = "table")}><Icon name="list-ordered" size={14} /> Tableau</button>
+    <button role="tab" aria-selected={tab === "plan"} onclick={() => (tab = "plan")}><Icon name="calendar-clock" size={14} /> Planning</button>
+    <button role="tab" aria-selected={tab === "done"} onclick={() => (tab = "done")}>Terminées{totals.done ? ` · ${totals.done}` : ""}</button>
   </div>
   <p class="summary">
     <strong>{totals.open}</strong> à faire · <strong>{formatHours(totals.hoursLeft)}</strong> de travail
@@ -218,7 +218,7 @@
     <Select label="Maximum par jour" value={String(maxPerDay)} onchange={(v) => onmodule({ hoursPerDay: Number(v) })} options={PACE} />
     <label class="check"><input type="checkbox" checked={weekends} onchange={(e) => onmodule({ weekends: e.currentTarget.checked })} /> week-ends</label>
   </div>
-  <button class="primary" onclick={() => (dialog = { story: null })}><Icon name="plus" size={14} /> Story</button>
+  <button class="ui-btn primary" onclick={() => (dialog = { story: null })}><Icon name="plus" size={14} /> Story</button>
 </div>
 
 <!-- Category filter (also used by the planning). -->
@@ -344,7 +344,7 @@
     <input bind:value={newTitle} placeholder="Nouvelle user story (ex. En tant que …, je veux …, afin de …)" aria-label="Nouvelle user story" />
     <Select label="Priorité" up bind:value={newPriority} options={PRIORITY_OPTIONS} />
     <Select label="Temps" up bind:value={newEstimate} options={ESTIMATE_OPTIONS} />
-    <button type="submit" class="primary" disabled={!newTitle.trim()}><Icon name="plus" size={14} /> Ajouter</button>
+    <button type="submit" class="ui-btn primary" disabled={!newTitle.trim()}><Icon name="plus" size={14} /> Ajouter</button>
   </form>
 
 {:else if tab === "plan"}
@@ -446,20 +446,9 @@
   .summary { margin: 0; font-size: 14px; color: var(--text-muted); }
   .summary strong { color: var(--text); font-weight: 600; }
   button { font: inherit; cursor: pointer; }
-  .seg { display: flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
-  .seg button {
-    display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent;
-    color: var(--text-muted); padding: 7px 14px; font-size: 14px;
-  }
-  .seg button.on { background: var(--surface-strong); color: var(--text); }
   .pace { display: flex; align-items: center; gap: 10px; }
   .check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
   input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
-  .primary {
-    display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; border: none;
-    background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 14px;
-  }
-  .primary:disabled { opacity: 0.4; cursor: default; }
   .warn, .suggest {
     display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin-bottom: 12px; border-radius: 9px; font-size: 13px;
   }
