@@ -77,3 +77,9 @@ export function formatDay(date: string, now: Date = new Date()): string {
     weekday: "short", day: "numeric", month: "short",
   });
 }
+
+/** Whole days from `from` to `to` (YYYY-MM-DD), negative when `to` is before. */
+export function daysBetween(from: string, to: string): number {
+  const [a, b] = [from, to].map((s) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); });
+  return Math.round((b - a) / 86_400_000);
+}

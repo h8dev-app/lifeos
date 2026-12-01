@@ -32,6 +32,8 @@ export interface PendingEntry {
   text: string;
 }
 export type ToastKind = "ok" | "error" | "info";
+/** A button in the toast, e.g. "Annuler" right after an action. */
+export interface ToastAction { label: string; run: () => void | Promise<void> }
 
 export const app = $state({
   view: "dashboard" as View,
@@ -42,7 +44,7 @@ export const app = $state({
   taskCategories: [] as TaskCategory[],
   /** Note to open when the Notes view shows (set by `/note <titre>`). */
   openNoteId: null as string | null,
-  toast: { message: "", kind: "info" as ToastKind },
+  toast: { message: "", kind: "info" as ToastKind, action: null as ToastAction | null },
   settings: { ...DEFAULT_SETTINGS } as Settings,
   pending: null as PendingEntry | null,
   aiBusy: false,
@@ -142,12 +144,12 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
  * One-line feedback above the command bar. It goes away by itself (errors
  * stay longer); a progress message ("Analyse…") stays until replaced.
  */
-export function say(message: string, kind: ToastKind = "info") {
-  app.toast = { message, kind };
+export function say(message: string, kind: ToastKind = "info", action: ToastAction | null = null) {
+  app.toast = { message, kind, action };
   clearTimeout(toastTimer);
   if (!message) return;
-  const ms = message.endsWith("…") ? 60_000 : kind === "error" ? 8_000 : 4_000;
-  toastTimer = setTimeout(() => (app.toast = { message: "", kind: "info" }), ms);
+  const ms = message.endsWith("…") ? 60_000 : kind === "error" ? 8_000 : action ? 6_000 : 4_000;
+  toastTimer = setTimeout(() => (app.toast = { message: "", kind: "info", action: null }), ms);
 }
 
 export async function reloadEntries() {

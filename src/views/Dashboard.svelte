@@ -8,7 +8,7 @@
   import { onEscape } from "../lib/overlay";
   import {
     addBlock, blockTitle, BLOCK_TYPES, bringToFront, clampRect, defaultLayout, dragRect, newBlockId, readingOrder,
-    removeBlock, snapRect, updateBlock, type Block, type BlockType, type Handle, type MinSize,
+    removeBlock, snapRect, todayLayout, updateBlock, type Block, type BlockType, type Handle, type MinSize,
   } from "../lib/dashboard/layout";
 
   // Home screen: blocks placed freely (fractions of the area), overlap
@@ -25,6 +25,19 @@
   );
 
   const commit = (next: Block[]) => saveBlocks(next);
+
+  // "Aujourd'hui" arrangement: blocks of other types leave the home (post-its
+  // with text stay on top); asked first when something would go.
+  let askToday = $state<string[] | null>(null);
+  const keptMemos = () => app.blocks.filter((b) => b.type === "memo" && String(b.options.text ?? "").trim());
+  function arrangeToday(confirmed = false) {
+    const next = todayLayout(app.blocks, newBlockId);
+    const memos = keptMemos();
+    const gone = app.blocks.filter((b) => !next.some((n) => n.id === b.id) && !memos.includes(b)).map(blockTitle);
+    if (gone.length && !confirmed) { askToday = gone; return; }
+    askToday = null;
+    commit([...next, ...memos]);
+  }
 
   /**
    * DOM order = reading order, frozen while dragging (moving a node would
@@ -108,13 +121,26 @@
       <span class="grow"></span>
       <button class="ghost" onclick={() => (catalog = true)}><Icon name="plus" size={14} /> Ajouter un bloc</button>
       <button class="ghost" onclick={() => commit(defaultLayout())}>Réinitialiser</button>
+      <button class="ghost" onclick={() => arrangeToday()}><Icon name="sparkles" size={14} /> Disposition « Aujourd'hui »</button>
       <button class="primary" onclick={() => (editing = false)}>Terminé</button>
     {:else}
       <span class="grow"></span>
+      {#if !app.blocks.some((b) => b.type === "next")}
+        <button class="ghost edit" onclick={() => arrangeToday()} title="Prochain rendez-vous, tâches du jour, semaine, habitudes, budget"><Icon name="sparkles" size={14} /> Vue « Aujourd'hui »</button>
+      {/if}
       <button class="ghost edit" onclick={() => (catalog = true)}><Icon name="plus" size={14} /> Ajouter un bloc</button>
       <button class="ghost edit" onclick={() => (editing = true)} title="Déplacer et redimensionner les blocs"><Icon name="layout-dashboard" size={14} /> Disposer</button>
     {/if}
   </div>
+
+  {#if askToday}
+    <div class="ask glass-strong anim-drop" role="alertdialog" aria-label="Disposition Aujourd'hui">
+      <Icon name="info" size={16} />
+      <span>La vue « Aujourd'hui » range l'accueil en 3 colonnes. Ces blocs seront retirés : <b>{askToday.join(", ")}</b>. Tu pourras les remettre avec « Ajouter un bloc ».</span>
+      <button class="ui-btn sm ghost" onclick={() => (askToday = null)}>Annuler</button>
+      <button class="ui-btn sm primary" onclick={() => arrangeToday(true)}>Ranger</button>
+    </div>
+  {/if}
 
   <div class="area" bind:this={area}>
     {#if app.blocks.length === 0}
@@ -237,4 +263,7 @@
 
   .w-clock .body { padding: 8px; }
 
+  .ask { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); font-size: var(--fs-sm); color: var(--text-2); }
+  .ask b { color: var(--text); }
+  .ask span { flex: 1; }
 </style>

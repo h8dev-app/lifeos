@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addBlock, blockTitle, bringToFront, clampRect, DEFAULT_LAYOUT, defaultLayout, dragRect, normalizeLayout,
-  readingOrder, removeBlock, snapRect, updateBlock, type Block,
+  addBlock, blockTitle, bringToFront, clampRect, DEFAULT_LAYOUT, defaultLayout, dragRect, normalizeLayout, readingOrder, removeBlock, snapRect, todayLayout, type Block, updateBlock,
 } from "./layout";
 
 const r = (id: string, x: number, y: number, w: number, h: number): Block =>
@@ -77,5 +76,18 @@ describe("home layout", () => {
     expect(out[0].options).toEqual({ seconds: false });
     expect(out[2]).toMatchObject({ title: "Courses", options: { text: "pain" }, x: 0.7, y: 0.7 });
     expect(out[2].options).not.toHaveProperty("evil");
+  });
+
+  it("today arrangement reuses blocks of the same type", () => {
+    let n = 0;
+    const current: Block[] = [
+      { id: "my-tasks", type: "tasks", title: "Mes tâches", options: { scope: "open" }, x: 0.5, y: 0.5, w: 0.2, h: 0.2 },
+      { id: "memo", type: "memo", title: null, options: { text: "x" }, x: 0, y: 0, w: 0.2, h: 0.2 },
+    ];
+    const out = todayLayout(current, () => `n${++n}`);
+    expect(out.map((b) => b.type)).toEqual(["next", "agenda", "notes", "tasks", "week", "habits", "budget", "projects"]);
+    const tasks = out.find((b) => b.type === "tasks")!;
+    expect(tasks).toMatchObject({ id: "my-tasks", title: "Mes tâches", options: { scope: "open" }, x: 0.295, y: 0 });
+    expect(out.every((b) => b.x + b.w <= 1.0001 && b.y + b.h <= 1.0001)).toBe(true);
   });
 });

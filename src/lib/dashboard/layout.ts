@@ -10,7 +10,7 @@ import type { IconName } from "../ui/iconNames";
 
 export type BlockType =
   | "clock" | "agenda" | "tasks" | "project" | "projects" | "notes" | "note" | "memo"
-  | "streaks" | "entries" | "activity" | "stats";
+  | "streaks" | "entries" | "activity" | "stats" | "next" | "week" | "habits" | "budget";
 
 export type BlockOptions = Record<string, string | boolean>;
 
@@ -96,6 +96,22 @@ export const BLOCK_TYPES: Record<BlockType, BlockTypeDef> = {
   activity: {
     label: "Temps d'écran", desc: "Les applis les plus utilisées aujourd'hui (ActivityWatch).", icon: "activity",
     minW: 220, minH: 120, size: { w: 0.3, h: 0.35 }, defaults: {},
+  },
+  next: {
+    label: "Prochain", desc: "Le rendez-vous en cours ou à venir, son compte à rebours, et ta journée en barre.", icon: "alarm-clock",
+    minW: 240, minH: 130, size: { w: 0.28, h: 0.25 }, defaults: {},
+  },
+  week: {
+    label: "Cette semaine", desc: "Les 7 prochains jours côte à côte : rendez-vous et échéances.", icon: "calendar-clock",
+    minW: 420, minH: 130, size: { w: 0.44, h: 0.3 }, defaults: {},
+  },
+  habits: {
+    label: "Habitudes du jour", desc: "Tes habitudes en un clic, et ce qui est déjà fait aujourd'hui.", icon: "flame",
+    minW: 220, minH: 130, size: { w: 0.27, h: 0.27 }, defaults: {},
+  },
+  budget: {
+    label: "Budget du mois", desc: "Ce qu'il te reste ce mois-ci, et combien par jour jusqu'à la fin du mois.", icon: "wallet",
+    minW: 220, minH: 130, size: { w: 0.27, h: 0.3 }, defaults: {},
   },
 };
 
@@ -252,3 +268,29 @@ export function normalizeLayout(raw: unknown): Block[] {
 
 /** Short random id for a new block (lowercase, safe in window labels). */
 export const newBlockId = () => `b-${Math.random().toString(36).slice(2, 10)}`;
+
+/**
+ * "Aujourd'hui" arrangement: what comes next and the day on the left, the
+ * tasks and the week in the middle, habits, budget and projects on the right.
+ * Blocks of the same types are reused (their options and titles kept).
+ */
+export function todayLayout(current: Block[], newId: () => string): Block[] {
+  const plan: [BlockType, number, number, number, number, BlockOptions?][] = [
+    ["next", 0, 0, 0.28, 0.26],
+    ["agenda", 0, 0.28, 0.28, 0.42, { range: "today" }],
+    ["notes", 0, 0.72, 0.28, 0.28],
+    ["tasks", 0.295, 0, 0.42, 0.62, { scope: "today" }],
+    ["week", 0.295, 0.64, 0.42, 0.36],
+    ["habits", 0.73, 0, 0.27, 0.28],
+    ["budget", 0.73, 0.3, 0.27, 0.32],
+    ["projects", 0.73, 0.64, 0.27, 0.36],
+  ];
+  const used = new Set<string>();
+  return plan.map(([type, x, y, w, h, opts]) => {
+    const old = current.find((b) => b.type === type && !used.has(b.id));
+    if (old) used.add(old.id);
+    return old
+      ? { ...old, x, y, w, h }
+      : { id: newId(), type, title: null, options: { ...BLOCK_TYPES[type].defaults, ...(opts ?? {}) }, x, y, w, h };
+  });
+}

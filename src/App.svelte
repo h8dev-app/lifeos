@@ -469,7 +469,7 @@
       <EntryPreview entry={app.pending} onconfirm={confirmPending} oncancel={cancelPending} />
     {/if}
     <div class="barwrap">
-      <Toast message={app.toast.message} kind={app.toast.kind} onclose={() => say("")} />
+      <Toast message={app.toast.message} kind={app.toast.kind} action={app.toast.action} onclose={() => say("")} />
       <CommandBar bind:this={bar} onsubmit={handle} {commands} {tokenData} onhelp={() => (app.help = "")} onpick={paletteGo} />
     </div>
     {#if app.view === "dashboard"}

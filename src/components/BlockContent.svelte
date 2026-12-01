@@ -1,4 +1,8 @@
 <script lang="ts">
+  import NextBlock from "./home/NextBlock.svelte";
+  import WeekBlock from "./home/WeekBlock.svelte";
+  import HabitsBlock from "./home/HabitsBlock.svelte";
+  import BudgetBlock from "./home/BudgetBlock.svelte";
   import { clock, useClock } from "../lib/now.svelte";
   import { onMount } from "svelte";
   import { marked } from "marked";
@@ -17,7 +21,7 @@
   import { parseTaskArgs } from "../lib/parsing/task";
   import { findProject } from "../lib/projects/projects";
   import { formatDate, formatTime } from "../lib/clock";
-  import { formatDay, startOfDayIso, today } from "../lib/dates";
+  import { addDays, daysBetween, formatDay, startOfDayIso, today } from "../lib/dates";
   import { blockTitle, type Block, type BlockOptions } from "../lib/dashboard/layout";
   import { nextMilestone, progressOf, sortMilestones } from "../lib/projects/projects";
 
@@ -57,6 +61,25 @@
     if (str("project")) list = list.filter((x) => x.projectId === str("project"));
     if (str("category")) list = list.filter((x) => x.categoryId === str("category"));
     return [...list].sort((a, b) => Number(!!a.doneAt) - Number(!!b.doneAt) || a.priority - b.priority);
+  });
+  /** "Du jour" scope: today's tasks, then the week's, then those done today. */
+  const groups = $derived.by(() => {
+    if (block.type !== "tasks" || (str("scope") || "today") !== "today") return null;
+    const t = today(now);
+    const week = addDays(t, 7);
+    let all = app.tasks;
+    if (str("project")) all = all.filter((x) => x.projectId === str("project"));
+    if (str("category")) all = all.filter((x) => x.categoryId === str("category"));
+    const open = all.filter((x) => x.status !== "done");
+    const todays = open.filter((x) => !x.plannedFor || x.plannedFor <= t);
+    const soon = open.filter((x) => !todays.includes(x) && ((x.plannedFor && x.plannedFor <= week) || (x.dueDate && x.dueDate <= week)));
+    const done = all.filter((x) => x.doneAt && x.doneAt >= startOfDayIso(now));
+    const byPrio = (a: Task, b: Task) => a.priority - b.priority;
+    return [
+      { label: "Aujourd'hui", list: [...todays].sort(byPrio) },
+      { label: "Cette semaine", list: [...soon].sort(byPrio) },
+      { label: "Fait aujourd'hui", list: done },
+    ].filter((g) => g.list.length);
   });
   const tasksEmpty = $derived(
     str("scope") === "overdue" ? "Aucune tâche en retard." : str("scope") === "open" ? "Rien à faire." : "Aucune tâche aujourd'hui.",
@@ -184,7 +207,7 @@
   }
 </script>
 
-{#if !hideTitle && block.type !== "clock"}
+{#if !hideTitle && block.type !== "clock" && block.type !== "next"}
   <h2 class="btitle">{blockTitle(block)}</h2>
 {/if}
 
@@ -193,10 +216,24 @@
     <div class="time">{formatTime(now)}{#if seconds}<span class="sec">:{String(now.getSeconds()).padStart(2, "0")}</span>{/if}</div>
     <div class="date">{formatDate(now)}</div>
   </div>
+{:else if block.type === "next"}
+  <NextBlock />
+{:else if block.type === "week"}
+  <WeekBlock />
+{:else if block.type === "habits"}
+  <HabitsBlock />
+{:else if block.type === "budget"}
+  <BudgetBlock />
 {:else if block.type === "agenda"}
   <AgendaToday range={str("range") || "today"} bare />
 {:else if block.type === "tasks"}
-  {#if tasks.length}<TaskList {tasks} compact />{:else}<p class="empty">{tasksEmpty}</p>{/if}
+  {#if groups}
+    {#if groups.length === 0}<p class="ui-empty"><b>Rien d'urgent aujourd'hui</b>Ajoute une tâche ci-dessous ou avec <code>/tache</code></p>{/if}
+    {#each groups as g (g.label)}
+      <p class="group"><span>{g.label}</span><span>{g.list.length}</span></p>
+      <TaskList tasks={g.list} compact />
+    {/each}
+  {:else if tasks.length}<TaskList {tasks} compact />{:else}<p class="empty">{tasksEmpty}</p>{/if}
   <form class="quick" onsubmit={quickAdd}>
     <Icon name="plus" size={14} />
     <input bind:value={newTask} placeholder="Ajouter une tâche… (#catégorie !haute @demain)" aria-label="Ajouter une tâche" />
@@ -228,6 +265,10 @@
           <button class="phead" onclick={() => openProject(p.id)}>
             <span class="pic" style:background={p.color}>{#if p.icon}<Icon name={p.icon} size={13} />{/if}</span>
             <span class="pname">{p.name}</span>
+            {#if p.dueDate}
+              {@const left = daysBetween(today(now), p.dueDate)}
+              <span class="ui-badge" class:warn={left >= 0 && left <= 14} class:danger={left < 0}>{left < 0 ? `${-left} j de retard` : left === 0 ? "aujourd'hui" : `J-${left}`}</span>
+            {/if}
             <span class="muted">{prog.done}/{prog.total}</span>
           </button>
           <span class="bar"><span style:width="{prog.pct}%" style:background={p.color}></span></span>
@@ -330,4 +371,9 @@
   }
   .quick:focus-within { border-style: solid; border-color: var(--accent); }
   .quick input { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font: inherit; font-size: 13px; }
+  .group {
+    display: flex; justify-content: space-between; margin: 10px 2px 6px; font: 600 var(--fs-2xs) var(--font);
+    text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted);
+  }
+  .group:first-of-type { margin-top: 0; }
 </style>

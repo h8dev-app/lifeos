@@ -2,19 +2,22 @@
   // One-line feedback floating above the command bar (does not push the page).
   // Goes away by itself (see say()); click to close it now.
   import { fly } from "svelte/transition";
-  import type { ToastKind } from "../lib/app.svelte";
+  import type { ToastAction, ToastKind } from "../lib/app.svelte";
   import Icon from "./Icon.svelte";
-  let { message, kind = "info", onclose }: { message: string; kind?: ToastKind; onclose: () => void } = $props();
+  let { message, kind = "info", action = null, onclose }: { message: string; kind?: ToastKind; action?: ToastAction | null; onclose: () => void } = $props();
 </script>
 
 <div class="slot" role="status" aria-live="polite">
   {#if message}
     {#key message}
-      <button class="toast glass-strong {kind}" title="Fermer" in:fly={{ y: 8, duration: 180 }} out:fly={{ y: 6, duration: 160 }} onclick={onclose}>
+      <div class="toast glass-strong {kind}" in:fly={{ y: 8, duration: 180 }} out:fly={{ y: 6, duration: 160 }}>
         <Icon name={kind === "ok" ? "circle-check" : kind === "error" ? "circle-alert" : "info"} size={15} />
-        <span>{message}</span>
-        <span class="x" aria-hidden="true"><Icon name="x" size={13} /></span>
-      </button>
+        <span class="msg">{message}</span>
+        {#if action}
+          <button class="act" onclick={() => { action.run(); onclose(); }}>{action.label}</button>
+        {/if}
+        <button class="x" onclick={onclose} aria-label="Fermer" title="Fermer"><Icon name="x" size={13} /></button>
+      </div>
     {/key}
   {/if}
 </div>
@@ -26,7 +29,7 @@
   }
   .slot > :global(*) { grid-area: 1 / 1; }
   .toast {
-    pointer-events: auto; cursor: pointer;
+    pointer-events: auto;
     display: flex; align-items: center; gap: 8px;
     max-width: min(760px, 100%);
     padding: 7px 10px 7px 12px;
@@ -34,9 +37,15 @@
     font: inherit; font-size: 14px; text-align: left;
     color: var(--text-muted);
   }
-  .toast span:not(.x) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .x { display: inline-flex; opacity: 0.5; margin-left: 2px; }
-  .toast:hover .x { opacity: 1; }
+  .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .act {
+    flex-shrink: 0; padding: 2px 10px; border-radius: var(--r-sm); font-weight: 600; font-size: var(--fs-sm);
+    color: var(--accent); background: var(--accent-soft);
+  }
+  .act:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+  .act { border: none; cursor: pointer; font: inherit; }
+  .x { display: inline-flex; padding: 2px; border: none; border-radius: 50%; background: none; color: inherit; opacity: 0.55; cursor: pointer; margin-left: 2px; }
+  .x:hover { opacity: 1; }
   .ok { color: var(--ok); }
   .error { color: var(--error); }
 </style>

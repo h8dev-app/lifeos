@@ -5,6 +5,7 @@
   import { formatMinutes, minutesOf, type AgendaEvent } from "../lib/agenda/agenda";
   import { addDays, formatDay } from "../lib/dates";
   import { clock, useClock } from "../lib/now.svelte";
+  import { itemState, span as spanOf } from "../lib/dashboard/today";
   import { onMount } from "svelte";
 
   // Appointments and memos. "today": today (+ a line for tomorrow);
@@ -56,9 +57,16 @@
 </section>
 
 {#snippet item(e: AgendaEvent)}
-  <li class={e.kind}>
+  {@const st = e.day === t ? itemState(e, clock.now) : "next"}
+  <li class="{e.kind} {st}">
     <span class="when">{label(e)}</span>
     <span class="what"><Icon name={e.kind === "memo" ? "pin" : "calendar"} size={14} /> {e.title}</span>
+    {#if st === "live"}
+      {@const left = spanOf(e).end - (clock.now.getHours() * 60 + clock.now.getMinutes())}
+      <span class="ui-badge accent live-b">encore {left >= 60 ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, "0")}` : `${left} min`}</span>
+    {:else if st === "past"}
+      <span class="ui-badge live-b">fini</span>
+    {/if}
     {#if e.location}<span class="loc">{e.location}</span>{/if}
   </li>
 {/snippet}
@@ -70,13 +78,18 @@
   .title:hover { color: var(--text); }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   li {
-    display: grid; grid-template-columns: 64px 1fr; gap: 2px 10px; align-items: center;
-    padding: 8px 12px; background: var(--surface); border-radius: 8px; border-left: 3px solid var(--accent);
+    display: grid; grid-template-columns: 52px 1fr auto; gap: 2px 10px; align-items: center;
+    padding: 8px 12px; background: var(--surface); border-radius: var(--r-sm); border-left: 3px solid var(--accent);
+    transition: opacity var(--dur-2);
   }
+  li.past { opacity: 0.55; }
+  li.live { background: var(--accent-soft); }
+  li.live .when { color: var(--accent); }
+  .live-b { grid-column: 3; grid-row: 1; }
   li.memo { border-left-color: var(--warn); }
-  .when { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .when { color: var(--text-2); font: 500 var(--fs-sm) var(--mono); font-variant-numeric: tabular-nums; }
   .what { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .loc { grid-column: 2; color: var(--text-muted); font-size: 12px; }
+  .loc { grid-column: 2 / 4; color: var(--text-muted); font-size: var(--fs-xs); }
   .muted { color: var(--text-muted); }
   .small { font-size: 12px; margin-top: 8px; }
   .day { margin: 10px 0 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
