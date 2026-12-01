@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { compareTasks, groupByStatus, nextPriority, parsePriorityWord, priorityOf, type TaskStatus } from "./board";
+import {
+  compareTasks, dueTone, groupByDue, groupByStatus, nextPriority, parsePriorityWord, priorityOf, type TaskStatus,
+} from "./board";
 
 const t = (status: TaskStatus, priority: number, dueDate: string | null, extra: { id?: string; doneAt?: string } = {}) => ({
   id: "", status, priority, dueDate, doneAt: null as string | null, position: 0, createdAt: "2026-11-01T00:00:00Z", ...extra,
@@ -30,5 +32,19 @@ describe("board", () => {
     expect(priorityOf(9).label).toBe("Moyenne");
     expect(parsePriorityWord("Élevée")).toBeNull();
     expect(parsePriorityWord("HAUTE")).toBe(1);
+  });
+
+  it("due tone and groups by due date", () => {
+    expect(dueTone("2026-11-30", "2026-12-01")).toBe("danger");
+    expect(dueTone("2026-12-01", "2026-12-01")).toBe("accent");
+    expect(dueTone("2026-12-03", "2026-12-01")).toBe("warn");
+    expect(dueTone("2026-12-04", "2026-12-01")).toBe("");
+    expect(dueTone(null, "2026-12-01")).toBe("");
+    const t = (id: string, due: string | null, status: "todo" | "done" = "todo", priority = 2) => ({ id, dueDate: due, status, priority });
+    const g = groupByDue([t("a", "2026-11-20"), t("b", "2026-12-01"), t("c", "2026-12-02"), t("d", "2026-12-06"), t("e", "2027-01-10"),
+      t("f", null), t("g", "2026-12-01", "done")], "2026-12-01");
+    expect(g.map((x) => [x.id, x.tasks.map((y) => y.id).join("")])).toEqual([
+      ["late", "a"], ["today", "b"], ["tomorrow", "c"], ["week", "d"], ["later", "e"], ["none", "f"],
+    ]);
   });
 });

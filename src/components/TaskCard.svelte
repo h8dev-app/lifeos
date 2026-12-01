@@ -2,12 +2,15 @@
   import Icon from "./Icon.svelte";
   import { app } from "../lib/app.svelte";
   import type { Task } from "../lib/db/tasks";
-  import { addDays, formatDay, today } from "../lib/dates";
-  import { priorityOf } from "../lib/tasks/board";
+  import { addDays, formatDay } from "../lib/dates";
+  import { clock } from "../lib/now.svelte";
+  import { dueTone, priorityOf } from "../lib/tasks/board";
 
-  // One kanban card. Click = open; Ctrl/Shift+click or the checkbox = select.
+  // One kanban card: the round box ticks the task, a click opens it,
+  // Ctrl/Shift+click (or the small box on hover) selects it. The coloured
+  // edge is the priority; the dot in the details changes it.
   let {
-    task, selected, selecting, onselect, onopen, oncycle, ondragstart,
+    task, selected, selecting, onselect, onopen, oncycle, ondragstart, ondone,
   }: {
     task: Task;
     selected: boolean;
@@ -16,13 +19,14 @@
     onopen: () => void;
     oncycle: () => void;
     ondragstart: (e: DragEvent) => void;
+    ondone: (done: boolean) => void;
   } = $props();
 
   const category = $derived(app.taskCategories.find((c) => c.id === task.categoryId));
   const project = $derived(app.projects.find((p) => p.id === task.projectId));
   const done = $derived(task.status === "done");
-  const late = $derived(!done && task.dueDate !== null && task.dueDate < today());
-  const later = $derived(!done && task.plannedFor !== null && task.plannedFor > today());
+  const tone = $derived(done ? "" : dueTone(task.dueDate, clock.today));
+  const later = $derived(!done && task.plannedFor !== null && task.plannedFor > clock.today);
   const prio = $derived(priorityOf(task.priority));
 
   function click(e: MouseEvent) {
@@ -31,44 +35,54 @@
   }
 </script>
 
-<div class="card" class:selected class:done role="button" tabindex="0" draggable="true"
-  style:border-left-color={category?.color ?? "transparent"}
-  onclick={click} {ondragstart}
+<div class="card" class:selected class:done role="button" tabindex="0" draggable="true" style:--pc={prio.color}
+  onclick={click} {ondragstart} aria-label={task.title}
   onkeydown={(e) => { if (e.key === "Enter") onopen(); if (e.key === " ") { e.preventDefault(); onselect(); } }}>
-  <div class="top">
-    <button class="prio" title="Priorité {prio.label.toLowerCase()} (clic pour changer)"
-      onclick={(e) => { e.stopPropagation(); oncycle(); }}><span class="pdot" style:background={prio.color}></span></button>
-    <span class="title">{task.title}</span>
-    <input type="checkbox" class="check" class:visible={selecting} checked={selected}
-      onclick={(e) => { e.stopPropagation(); onselect(); }} aria-label="Sélectionner" />
+  <button class="ui-check" role="checkbox" aria-checked={done} aria-label={done ? `Rouvrir « ${task.title} »` : `Terminer « ${task.title} »`}
+    onclick={(e) => { e.stopPropagation(); ondone(!done); }}>
+    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M20 6 9 17l-5-5" /></svg>
+  </button>
+  <span class="title">{task.title}</span>
+  <input type="checkbox" class="select" class:visible={selecting} checked={selected}
+    onclick={(e) => { e.stopPropagation(); onselect(); }} aria-label="Sélectionner « {task.title} »" />
+  <div class="meta">
+    <button class="prio" title="Priorité {prio.label.toLowerCase()} (clic pour changer)" aria-label="Priorité {prio.label}"
+      onclick={(e) => { e.stopPropagation(); oncycle(); }}><span style:background={prio.color}></span></button>
+    {#if category}<span class="cat"><i style:background={category.color}></i>{category.name}</span>{/if}
+    {#if project}<span class="proj" style:color={project.color}>+{project.slug}</span>{/if}
+    {#if task.dueDate}
+      <span class="ui-badge {tone}" title="Échéance"><Icon name="alarm-clock" size={11} />{formatDay(task.dueDate)}</span>
+    {/if}
+    {#if later}
+      <span class="ui-badge" title="Reportée"><Icon name="calendar-clock" size={11} />{task.plannedFor === addDays(clock.today, 1) ? "demain" : formatDay(task.plannedFor!)}</span>
+    {/if}
   </div>
-  {#if category || project || task.dueDate || later}
-    <div class="meta">
-      {#if project}<span class="tag" style:color={project.color}>+{project.slug}</span>{/if}
-      {#if category}<span class="tag" style:color={category.color}>#{category.name}</span>{/if}
-      {#if task.dueDate}<span class:late><Icon name="alarm-clock" size={12} /> {formatDay(task.dueDate)}</span>{/if}
-      {#if later}<span title="Reportée"><Icon name="calendar-clock" size={12} /> {task.plannedFor === addDays(today(), 1) ? "demain" : formatDay(task.plannedFor!)}</span>{/if}
-    </div>
-  {/if}
 </div>
 
 <style>
-  .pdot { display: block; width: 8px; height: 8px; border-radius: 50%; }
   .card {
-    display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
-    background: var(--surface-strong); border: 1px solid var(--border); border-left: 3px solid transparent;
-    border-radius: 10px; cursor: pointer; user-select: none;
+    position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: start;
+    padding: 10px 10px 10px 14px; border-radius: var(--r-md); cursor: pointer; user-select: none;
+    background: var(--surface-strong); border: 1px solid var(--border);
+    transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2), border-color var(--dur-2);
   }
-  .card:hover { border-color: var(--accent); }
-  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* Priority edge. */
+  .card::before {
+    content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--pc);
+  }
+  .card:hover { border-color: color-mix(in srgb, var(--text) 22%, transparent); transform: translateY(-1px); box-shadow: var(--e-2); }
   .card.selected { background: var(--accent-soft); border-color: var(--accent); }
-  .top { display: flex; align-items: flex-start; gap: 8px; }
-  .check { margin: 3px 0 0; accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; opacity: 0; transition: opacity 0.1s; flex-shrink: 0; }
-  .card:hover .check, .check.visible, .card.selected .check { opacity: 1; }
-  .prio { display: flex; align-items: center; height: 20px; background: none; border: none; padding: 0 2px; cursor: pointer; flex-shrink: 0; }
-  .title { flex: 1; line-height: 1.4; overflow-wrap: anywhere; }
+  .ui-check { margin-top: 1px; }
+  .title { font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
   .done .title { text-decoration: line-through; color: var(--text-muted); }
-  .meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--text-muted); padding-left: 20px; }
-  .tag { font-weight: 600; }
-  .late { color: var(--error); }
+  .select { margin: 2px 0 0; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; opacity: 0; transition: opacity var(--dur-1); }
+  .card:hover .select, .select.visible, .card.selected .select { opacity: 1; }
+  .meta { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-muted); }
+  .meta:empty { display: none; }
+  .prio { display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer; }
+  .prio span { width: 7px; height: 7px; border-radius: 50%; }
+  .prio:hover { background: var(--surface); }
+  .cat { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); }
+  .cat i { width: 7px; height: 7px; border-radius: 50%; }
+  .proj { font-weight: 600; }
 </style>

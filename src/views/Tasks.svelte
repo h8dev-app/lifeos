@@ -16,7 +16,10 @@
     addTask, deleteTaskCategory, deleteTasks, ensureTaskCategory, setTasksCategory, setTasksPriority,
     setTasksStatus, updateTask, type Task,
   } from "../lib/db/tasks";
-  import { groupByStatus, nextPriority, PRIORITIES, STATUSES, type Priority, type TaskStatus } from "../lib/tasks/board";
+  import { dueTone, groupByDue, groupByStatus, nextPriority, priorityOf, PRIORITIES, STATUSES, type Priority, type TaskStatus } from "../lib/tasks/board";
+  import { setTaskDone } from "../lib/db/tasks";
+  import { formatDay } from "../lib/dates";
+  import { clock } from "../lib/now.svelte";
   import { onEscape } from "../lib/overlay";
   import Select from "../components/Select.svelte";
 
@@ -24,6 +27,10 @@
   const NONE = "__none__";
 
   let filter = $state<string>(ALL); // ALL, NONE or a category id
+  // Board (columns by status) or list by due date; remembered.
+  const MODE_KEY = "lifeos.tasks.mode";
+  let mode = $state<"board" | "due">((() => { try { return localStorage.getItem(MODE_KEY) === "due" ? "due" : "board"; } catch { return "board"; } })());
+  $effect(() => { try { localStorage.setItem(MODE_KEY, mode); } catch { /* private storage */ } });
   let selected = $state<Set<string>>(new Set());
   let editing = $state<Task | null>(null);
   // Opened from the Ctrl+K palette.
@@ -48,6 +55,22 @@
     : byProject.filter((t) => t.categoryId === filter),
   );
   const columns = $derived(groupByStatus(visible));
+  const dueGroups = $derived(groupByDue(visible, clock.today));
+
+  /** Tick or untick; ticking offers "Annuler". */
+  async function setDone(t: Task, done: boolean) {
+    await run(() => setTaskDone(t.id, done));
+    if (done) say(`« ${t.title} » faite.`, "ok", { label: "Annuler", run: () => run(() => setTaskDone(t.id, false)) });
+  }
+
+  // N: new task (when not typing).
+  function onWindowKey(e: KeyboardEvent) {
+    const el = e.target as HTMLElement;
+    if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (el.closest("input, textarea, [contenteditable], .xterm") || editing || creating) return;
+    e.preventDefault();
+    creating = "todo";
+  }
   const selecting = $derived(selected.size > 0);
   const count = (id: string | null) => app.tasks.filter((t) => t.categoryId === id && t.status !== "done").length;
 
@@ -127,8 +150,10 @@
   async function saveForm(f: TaskForm) {
     const task = editing;
     const status = creating;
-    editing = null;
-    creating = null;
+    if (!f.again) {
+      editing = null;
+      creating = null;
+    }
     await run(async () => {
       const categoryId = await categoryIdOf(f);
       if (task) {
@@ -141,6 +166,7 @@
           title: f.title, dueDate: f.dueDate, categoryId, priority: f.priority, status: f.status,
           projectId: f.projectId, milestoneId: f.milestoneId,
         });
+        if (f.again) say(`« ${f.title} » ajoutée. Suivante ?`, "ok");
       }
     });
   }
@@ -171,8 +197,15 @@
   }
 </script>
 
+<svelte:window onkeydown={onWindowKey} />
+
 <section class="board">
   <div class="filters glass">
+    <span class="ui-seg" role="group" aria-label="Affichage">
+      <button aria-pressed={mode === "board"} onclick={() => (mode = "board")}><Icon name="layout-dashboard" size={13} /> Tableau</button>
+      <button aria-pressed={mode === "due"} onclick={() => (mode = "due")}><Icon name="alarm-clock" size={13} /> Par échéance</button>
+    </span>
+    <span class="vsep" aria-hidden="true"></span>
     <button class="chip" class:active={filter === ALL} onclick={() => (filter = ALL)}>Toutes</button>
     {#each app.taskCategories as c (c.id)}
       <span class="chip-wrap">
@@ -204,9 +237,33 @@
         ...app.projects.map((p) => ({ value: p.id, label: p.name, color: p.color })),
       ]} />
     {/if}
-    <button class="new" onclick={() => (creating = "todo")}><Icon name="plus" size={15} /> Nouvelle tâche</button>
+    <button class="ui-btn primary" onclick={() => (creating = "todo")} title="Nouvelle tâche (N)"><Icon name="plus" size={15} /> Nouvelle tâche <span class="kbd-on">N</span></button>
   </div>
 
+  {#if mode === "due"}
+    <div class="duelist glass scrolls">
+      {#each dueGroups as g (g.id)}
+        <p class="dgroup" class:late={g.id === "late"}><span>{g.label}</span><span>{g.tasks.length}</span></p>
+        {#each g.tasks as t (t.id)}
+          {@const cat = app.taskCategories.find((c) => c.id === t.categoryId)}
+          {@const proj = app.projects.find((p) => p.id === t.projectId)}
+          <div class="drow" role="button" tabindex="0" onclick={() => (editing = t)} onkeydown={(e) => { if (e.key === "Enter") editing = t; }}>
+            <button class="ui-check" role="checkbox" aria-checked={false} aria-label="Terminer « {t.title} »"
+              onclick={(e) => { e.stopPropagation(); setDone(t, true); }}>
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M20 6 9 17l-5-5" /></svg>
+            </button>
+            <span class="pdot" style:background={priorityOf(t.priority).color} title="Priorité {priorityOf(t.priority).label.toLowerCase()}"></span>
+            <span class="dtitle">{t.title}{#if t.status === "doing"} <span class="ui-badge">en cours</span>{/if}</span>
+            {#if cat}<span class="dcat"><i style:background={cat.color}></i>{cat.name}</span>{/if}
+            {#if proj}<span class="dproj" style:color={proj.color}>+{proj.slug}</span>{/if}
+            {#if t.dueDate}<span class="ui-badge {dueTone(t.dueDate, clock.today)}">{formatDay(t.dueDate)}</span>{/if}
+          </div>
+        {/each}
+      {:else}
+        <div class="ui-empty"><b>Rien à faire</b>Ajoute une tâche avec <span class="ui-kbd">N</span> ou <code>/tache</code></div>
+      {/each}
+    </div>
+  {:else}
   <div class="columns">
     {#each STATUSES as col (col.id)}
       <div class="column glass" class:drop={dropTarget === col.id} role="list" aria-label={col.label}
@@ -229,6 +286,7 @@
                 onselect={() => toggle(t.id)}
                 onopen={() => (editing = t)}
                 oncycle={() => run(() => setTasksPriority([t.id], nextPriority(t.priority)))}
+                ondone={(d) => setDone(t, d)}
                 ondragstart={(e) => dragStart(e, t)} />
             </div>
           {:else}
@@ -238,6 +296,7 @@
       </div>
     {/each}
   </div>
+  {/if}
 
   {#if selecting}
     <div class="selbar glass-strong anim-drop" role="toolbar" aria-label="Actions sur la sélection">
@@ -297,7 +356,28 @@
     background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px;
     padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer;
   }
-  .columns { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 14px; flex: 1; min-height: 0; }
+  /* "À faire" gets the most room, "Fait" the least. */
+  .columns { display: grid; grid-template-columns: minmax(240px, 1.35fr) minmax(220px, 1fr) minmax(200px, 0.8fr); gap: var(--sp-3); flex: 1; min-height: 0; }
+  .vsep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+  .kbd-on { padding: 0 5px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--on-accent) 35%, transparent); font: 500 var(--fs-2xs) var(--mono); line-height: 16px; }
+  .duelist { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-3) var(--sp-4); border-radius: var(--radius); }
+  .dgroup {
+    display: flex; justify-content: space-between; max-width: 900px; margin: 14px 0 6px; padding: 0 8px;
+    font: 600 var(--fs-2xs) var(--font); text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted);
+  }
+  .dgroup:first-child { margin-top: 0; }
+  .dgroup.late { color: var(--error); }
+  .drow {
+    display: flex; align-items: center; gap: 10px; max-width: 900px; min-height: 38px; padding: 6px 8px;
+    border-radius: var(--r-sm); cursor: pointer; transition: background-color var(--dur-1);
+  }
+  .drow:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+  .pdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .dtitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dcat { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); color: var(--text-2); }
+  .dcat i { width: 7px; height: 7px; border-radius: 50%; }
+  .dproj { font-size: var(--fs-xs); font-weight: 600; }
+  code { font-family: var(--mono); }
   .column {
     display: flex; flex-direction: column; min-height: 0;
     border-radius: var(--radius); padding: 10px;

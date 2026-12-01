@@ -61,3 +61,44 @@ export function parsePriorityWord(word: string): Priority | null {
   const w = word.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
   return PRIORITY_WORDS[w] ?? null;
 }
+
+/** Colour of a due date: late, today, within 2 days, later. */
+export function dueTone(due: string | null, today: string): "" | "danger" | "accent" | "warn" {
+  if (!due) return "";
+  if (due < today) return "danger";
+  if (due === today) return "accent";
+  const [y, m, d] = today.split("-").map(Number);
+  const soon = new Date(Date.UTC(y, m - 1, d + 2)).toISOString().slice(0, 10);
+  return due <= soon ? "warn" : "";
+}
+
+export interface DueGroup<T> { id: string; label: string; tasks: T[] }
+
+/** "Par échéance": open tasks by due date, in this order (empty groups left out). */
+export function groupByDue<T extends { dueDate: string | null; status: TaskStatus; priority: number }>(tasks: T[], today: string): DueGroup<T>[] {
+  const [y, m, d] = today.split("-").map(Number);
+  const day = (n: number) => new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  const tomorrow = day(1);
+  const week = day(7);
+  const groups: DueGroup<T>[] = [
+    { id: "late", label: "En retard", tasks: [] },
+    { id: "today", label: "Aujourd'hui", tasks: [] },
+    { id: "tomorrow", label: "Demain", tasks: [] },
+    { id: "week", label: "Dans les 7 jours", tasks: [] },
+    { id: "later", label: "Plus tard", tasks: [] },
+    { id: "none", label: "Sans échéance", tasks: [] },
+  ];
+  const at = (id: string) => groups.find((g) => g.id === id)!.tasks;
+  for (const t of tasks) {
+    if (t.status === "done") continue;
+    const due = t.dueDate;
+    if (!due) at("none").push(t);
+    else if (due < today) at("late").push(t);
+    else if (due === today) at("today").push(t);
+    else if (due === tomorrow) at("tomorrow").push(t);
+    else if (due <= week) at("week").push(t);
+    else at("later").push(t);
+  }
+  for (const g of groups) g.tasks.sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || a.priority - b.priority);
+  return groups.filter((g) => g.tasks.length);
+}

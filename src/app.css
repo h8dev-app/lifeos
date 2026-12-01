@@ -327,7 +327,8 @@ input, textarea { transition: border-color var(--dur-fast) var(--ease), box-shad
   background: none; color: var(--text-2); font: 500 var(--fs-xs) var(--font); cursor: pointer;
 }
 .ui-seg button:hover { color: var(--text); }
-.ui-seg button[aria-pressed="true"] { background: var(--surface-strong); color: var(--text); box-shadow: var(--e-1); }
+.ui-seg button[aria-pressed="true"],
+.ui-seg button[aria-checked="true"] { background: var(--surface-strong); color: var(--text); box-shadow: var(--e-1); }
 
 /* Badges: small labels (due dates, states). */
 .ui-badge {
