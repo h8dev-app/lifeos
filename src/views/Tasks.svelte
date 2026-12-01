@@ -26,6 +26,13 @@
   let filter = $state<string>(ALL); // ALL, NONE or a category id
   let selected = $state<Set<string>>(new Set());
   let editing = $state<Task | null>(null);
+  // Opened from the Ctrl+K palette.
+  $effect(() => {
+    const id = app.openTaskId;
+    if (!id) return;
+    const t = app.tasks.find((x) => x.id === id);
+    if (t) { editing = t; app.openTaskId = null; }
+  });
   let creating = $state<TaskStatus | null>(null);
   let dropTarget = $state<TaskStatus | null>(null);
   let newCatMode = $state(false);

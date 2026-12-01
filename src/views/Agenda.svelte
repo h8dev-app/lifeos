@@ -24,7 +24,8 @@
   const DAY_NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
   let mode = $state<"week" | "month">("week");
-  let anchor = $state(today()); // a day inside the shown week/month
+  let anchor = $state(app.openAgendaDay ?? today()); // a day inside the shown week/month
+  if (app.openAgendaDay) app.openAgendaDay = null;
   let events = $state<AgendaEvent[]>([]);
   let tasks = $state<{ id: string; title: string; due_date: string; status: string; priority: number }[]>([]);
   let notes = $state<{ id: string; title: string | null; day: string }[]>([]);

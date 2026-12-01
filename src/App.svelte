@@ -46,6 +46,7 @@
   import { entryToast } from "./lib/format";
   import { formatDay, parseDateWord, today } from "./lib/dates";
   import { parseTabs } from "./lib/ui/tabs";
+  import type { PaletteAction } from "./lib/commands/palette";
   import { backupNow } from "./lib/backup";
   import Scene from "./components/scenes/Scene.svelte";
   import { effectiveBackground, sceneOf } from "./lib/theme";
@@ -334,7 +335,29 @@
   // Ctrl+1…8 follow the visible tabs (Réglages → Onglets).
   const VIEWS = $derived<View[]>(parseTabs(app.settings.tabs));
 
+  /** A palette result: open the right view (and item). */
+  function paletteGo(a: PaletteAction) {
+    if (a.kind === "view") app.view = a.view as View;
+    else if (a.kind === "task") { app.openTaskId = a.id; app.view = "tasks"; }
+    else if (a.kind === "project") { app.openProjectId = a.id; app.view = "projects"; }
+    else if (a.kind === "note") { app.openNoteId = a.id; app.view = "notes"; }
+    else if (a.kind === "agenda") { app.openAgendaDay = a.day; app.view = "agenda"; }
+  }
+
+  function onKeyup(e: KeyboardEvent) {
+    if (e.key === "Control") app.showKeys = false;
+  }
+
   function onKeydown(e: KeyboardEvent) {
+    // Ctrl held alone: the tabs show their key.
+    if (e.key === "Control" && !e.repeat) app.showKeys = true;
+    else if (app.showKeys && e.key !== "Control") app.showKeys = false;
+    // Ctrl+K: the palette (search, go to, create).
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      app.paletteRequest++;
+      return;
+    }
     // Inside the terminal, Escape belongs to Claude (it interrupts it).
     // Shift+Escape always closes the overlay.
     const inTerminal = (e.target as HTMLElement | null)?.closest?.(".xterm");
@@ -404,7 +427,7 @@
   });
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onkeyup={onKeyup} onblur={() => (app.showKeys = false)} />
 
 {#if app.quickEntry !== undefined}
   <QuickEntry categoryId={app.quickEntry} onclose={() => (app.quickEntry = undefined)} />
@@ -447,7 +470,7 @@
     {/if}
     <div class="barwrap">
       <Toast message={app.toast.message} kind={app.toast.kind} onclose={() => say("")} />
-      <CommandBar bind:this={bar} onsubmit={handle} {commands} {tokenData} onhelp={() => (app.help = "")} />
+      <CommandBar bind:this={bar} onsubmit={handle} {commands} {tokenData} onhelp={() => (app.help = "")} onpick={paletteGo} />
     </div>
     {#if app.view === "dashboard"}
       <CategoryChips categories={app.categories} onpick={(cmd) => bar.fill(cmd)} />

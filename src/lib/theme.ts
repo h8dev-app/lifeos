@@ -45,7 +45,7 @@ export const THEMES: Record<ThemeId, { label: string; scene?: SceneId } & Palett
   },
   sable: {
     label: "Sable", dark: false, veil: "#f1ece4", panel: "#fbf8f3", popup: "#fffdf9",
-    text: "#2a2520", muted: "#85796b", border: "rgba(60, 40, 20, 0.11)", accent: "#c0703f",
+    text: "#2a2520", muted: "#74685a", border: "rgba(60, 40, 20, 0.11)", accent: "#c0703f",
   },
   // Ambiances: colours + an illustrated background (shown with "Décor de l'ambiance").
   plage: {

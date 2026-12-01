@@ -1,5 +1,12 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { app } from "../lib/app.svelte";
+  import { listNotes } from "../lib/db/notes";
+  import { listEvents } from "../lib/db/events";
+  import { addDays, formatDay, today } from "../lib/dates";
+  import { formatMinutes, minutesOf } from "../lib/agenda/agenda";
+  import { paletteItems, type PaletteAction, type PaletteData, type PaletteItem } from "../lib/commands/palette";
+  import { ALL_TABS, parseTabs } from "../lib/ui/tabs";
   import {
     applyToken, findCommand, inputContext, matchCommands, tokenSuggestions,
     type CommandDef, type Suggestion,
@@ -11,13 +18,16 @@
   //   word being typed (#catégorie, @date, !priorité);
   // - ↑ ↓ on an empty list: previous inputs (history of this session).
   // `onsubmit` returns true when the text was handled: the bar is cleared.
+  // - text without "/" (or Ctrl+K): the palette, to go to a view, find a
+  //   task / project / note / appointment, create, or send to the AI.
   let {
-    onsubmit, commands, tokenData, onhelp,
+    onsubmit, commands, tokenData, onhelp, onpick,
   }: {
     onsubmit?: (text: string) => boolean | Promise<boolean>;
     commands: CommandDef[];
     tokenData: { taskCategories: string[]; noteFolders: string[]; projects: { slug: string; name: string }[]; financeCategories: string[] };
     onhelp: () => void;
+    onpick: (a: PaletteAction) => void;
   } = $props();
 
   let value = $state("");
@@ -55,6 +65,65 @@
   // Keep the highlighted item inside the list.
   $effect(() => { if (active >= listLength) active = 0; });
 
+  // ------------------------------------------------------------ palette
+  let forced = $state(false); // opened by Ctrl+K with an empty bar
+  let lastRequest = app.paletteRequest;
+  $effect(() => {
+    if (app.paletteRequest !== lastRequest) {
+      lastRequest = app.paletteRequest;
+      forced = true;
+      dismissed = false;
+      input?.focus();
+    }
+  });
+  const palMode = $derived(!dismissed && (forced || (value.trim().length > 0 && !value.trimStart().startsWith("/"))));
+  let noteHits = $state<PaletteData["notes"]>([]);
+  let events = $state<PaletteData["events"]>([]);
+  let eventsLoaded = false;
+  $effect(() => {
+    if (!palMode || eventsLoaded) return;
+    eventsLoaded = true;
+    const t = today();
+    listEvents(t, addDays(t, 90)).then((list) => {
+      events = list.map((e) => ({
+        id: e.id, title: e.title, day: e.day,
+        when: `${formatDay(e.day)}${e.startAt && !e.allDay ? ` ${formatMinutes(minutesOf(e.startAt))}` : ""}`,
+      }));
+    }).catch(() => {});
+  });
+  // Notes: full-text search, a little after the last key.
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const q = palMode ? value.trim() : "";
+    clearTimeout(noteTimer);
+    if (q.length < 2) { noteHits = []; return; }
+    noteTimer = setTimeout(() => {
+      listNotes(q).then((l) => { noteHits = l.map((n) => ({ id: n.id, title: n.title, folder: n.folder })); }).catch(() => {});
+    }, 140);
+  });
+  const palItems = $derived<PaletteItem[]>(palMode ? paletteItems(value, {
+    views: parseTabs(app.settings.tabs).map((v) => ALL_TABS.find((t) => t.view === v)!).map((t) => ({ view: t.view, label: t.label, icon: t.icon })),
+    tasks: app.tasks.map((t) => ({ id: t.id, title: t.title, done: t.status === "done", due: t.dueDate ? formatDay(t.dueDate) : null })),
+    projects: app.projects.map((p) => ({ id: p.id, name: p.name })),
+    notes: noteHits,
+    events,
+  }) : []);
+  let palActive = $state(0);
+  $effect(() => { void value; palActive = 0; });
+
+  async function pick(item: PaletteItem | undefined) {
+    if (!item) return;
+    const a = item.action;
+    forced = false;
+    if (a.kind === "fill") { fill(a.text); return; }
+    if (a.kind === "ai") {
+      if (await onsubmit?.(a.text)) value = "";
+      return;
+    }
+    value = "";
+    onpick(a);
+  }
+
   function completeCommand(c: CommandDef) {
     value = `/${c.name} `;
     active = 0;
@@ -84,6 +153,16 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (palMode && palItems.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        palActive = (palActive + (e.key === "ArrowDown" ? 1 : -1) + palItems.length) % palItems.length;
+        document.querySelector(`[data-pal="${palActive}"]`)?.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      if (e.key === "Enter") { e.preventDefault(); pick(palItems[palActive]); return; }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); forced = false; dismissed = true; return; }
+    }
     if (e.key === "Escape" && (open || showParams)) {
       e.preventDefault();
       e.stopPropagation(); // close the list, not the overlay
@@ -138,7 +217,23 @@
 </script>
 
 <div class="wrap">
-  {#if open || showParams}
+  {#if palMode && palItems.length}
+    <div class="popup" role="presentation">
+      <ul class="list pal glass-strong anim-drop" role="listbox" aria-label="Palette">
+        {#each palItems as it, i (it.id)}
+          {#if i === 0 || palItems[i - 1].group !== it.group}<li class="group" role="presentation">{it.group}</li>{/if}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <li role="option" aria-selected={i === palActive} class:active={i === palActive} data-pal={i}
+            onmousedown={(e) => e.preventDefault()} onclick={() => pick(it)} onmouseenter={() => (palActive = i)}>
+            <span class="icon"><Icon name={it.icon} size={16} /></span>
+            <span class="plabel">{it.label}</span>
+            {#if it.hint}<span class="ui-kbd phint">{it.hint}</span>{/if}
+          </li>
+        {/each}
+        <li class="keys" aria-hidden="true">↑ ↓ choisir · Entrée ouvrir · / commandes · Échap fermer</li>
+      </ul>
+    </div>
+  {:else if open || showParams}
     <div class="popup" role="presentation">
       {#if showParams && current}
         <div class="params glass-strong anim-drop">
@@ -187,7 +282,7 @@
       bind:this={input}
       bind:value
       {onkeydown}
-      placeholder="Tape / pour les commandes, ou écris en texte libre"
+      placeholder="Commande (/tache, /rdv…), recherche ou texte libre · Ctrl K"
       autocomplete="off"
       spellcheck="false"
       aria-label="Barre de saisie"
@@ -236,5 +331,14 @@
   .icon { width: 20px; display: inline-flex; justify-content: center; color: var(--text-muted); }
   .name { font: 14px var(--mono); color: var(--text); min-width: 110px; }
   .sum { color: var(--text-muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list li.group {
+    cursor: default; padding: 10px 10px 4px; font: 600 var(--fs-2xs) var(--font); text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--text-muted);
+  }
+  .pal { max-height: min(470px, 60vh); }
+  .pal li { min-height: 36px; }
+  .plabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phint { flex-shrink: 0; }
+  .list li.active .icon { color: var(--accent); }
   .list li.keys { cursor: default; color: var(--text-muted); font-size: 11px; justify-content: flex-end; padding: 4px 10px 2px; }
 </style>

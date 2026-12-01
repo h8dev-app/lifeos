@@ -66,6 +66,14 @@ export const app = $state({
   milestones: [] as Milestone[],
   /** Project to open when the Projects view shows (set by /projet). */
   openProjectId: null as string | null,
+  /** Task to open in the Tasks view (Ctrl+K palette). */
+  openTaskId: null as string | null,
+  /** Day to show when the Agenda view opens (Ctrl+K palette). */
+  openAgendaDay: null as string | null,
+  /** Bumped to open the Ctrl+K palette (shortcut, top bar button). */
+  paletteRequest: 0,
+  /** Ctrl held: tabs show their Ctrl+N key. */
+  showKeys: false,
   /** Tasks view: show only this project ("" = all). */
   taskProjectFilter: "",
   /** Quick habit log dialog: undefined = closed, null = choose the habit, else that category. */
