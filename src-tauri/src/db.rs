@@ -91,17 +91,25 @@ fn migrations() -> Vec<Migration> {
 
 /// Register the SQL plugin with `lifeos.db` in the app data directory:
 /// `%APPDATA%\com.henri.lifeos\` (Windows), `~/.local/share/com.henri.lifeos/` (Linux).
-pub fn setup(app: &App) -> Result<(), Box<dyn std::error::Error>> {
+///
+/// Only the main process migrates (`main`): screen widgets start at the same
+/// time and SQLite gives no lock against two migrators. Before migrating, a
+/// new app version first backs the database and the notes up (backup.rs).
+pub fn setup(app: &App, main: bool) -> Result<(), Box<dyn std::error::Error>> {
     let dir = app.path().app_data_dir()?;
     std::fs::create_dir_all(&dir)?;
     // An absolute path replaces the plugin's default folder (app config dir).
     let url = format!("sqlite:{}", dir.join("lifeos.db").display());
 
-    app.handle().plugin(
-        tauri_plugin_sql::Builder::default()
-            .add_migrations(&url, migrations())
-            .build(),
-    )?;
+    let mut builder = tauri_plugin_sql::Builder::default();
+    if main {
+        let version = app.package_info().version.to_string();
+        if let Err(e) = crate::backup::before_migrations(&dir, &version) {
+            eprintln!("backup before migrations failed: {e}");
+        }
+        builder = builder.add_migrations(&url, migrations());
+    }
+    app.handle().plugin(builder.build())?;
     app.manage(DbUrl(url));
     Ok(())
 }

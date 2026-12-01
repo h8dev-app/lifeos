@@ -2,6 +2,7 @@
   import Icon from "../components/Icon.svelte";
   import Scene from "../components/scenes/Scene.svelte";
   import { notify } from "../lib/notify";
+  import { backupNow, latestBackup, openBackups } from "../lib/backup";
   import type { IconName } from "../lib/ui/iconNames";
   import { onMount } from "svelte";
   import { app, guard, reloadSettings, runGithubSync, say, toggleScreenWidget } from "../lib/app.svelte";
@@ -89,6 +90,19 @@
     refreshStatus();
   }
 
+  let lastBackup = $state<string | null>(null);
+  let backupBusy = $state(false);
+  onMount(() => { latestBackup().then((n) => (lastBackup = n)).catch(() => {}); });
+  async function saveBackup() {
+    backupBusy = true;
+    const done = await guard(() => backupNow("manual"));
+    backupBusy = false;
+    if (done) {
+      say("Sauvegarde faite (base et notes).", "ok");
+      lastBackup = await latestBackup().catch(() => lastBackup);
+    }
+  }
+
   let testCount = 0;
   /** A sample reminder in the chosen style (twice in a row shows the queue). */
   function testNotify() {
@@ -142,6 +156,7 @@
     { id: "set-widgets", label: "Widgets d'écran", icon: "picture-in-picture-2" },
     { id: "set-notifs", label: "Notifications", icon: "bell" },
     { id: "set-demarrage", label: "Démarrage", icon: "flag" },
+    { id: "set-sauvegardes", label: "Sauvegardes", icon: "folder" },
     { id: "set-bilan", label: "Bilan hebdomadaire", icon: "chart-column" },
     { id: "set-ia", label: "IA", icon: "sparkles" },
     { id: "set-modeles", label: "Modèles", icon: "code" },
@@ -352,6 +367,17 @@
   </label>
   {#if isDev}<p class="hint">Désactivé en mode dev : il enregistrerait le binaire de développement.</p>{/if}
 
+  <h2 id="set-sauvegardes">Sauvegardes</h2>
+  <p class="hint">
+    Automatiques : ta base et tes notes sont copiées avant chaque mise à jour (10 dernières) et une fois par jour
+    (7 derniers jours), dans le dossier <code>backups</code> de LifeOS. Rien ne sort de ton ordinateur.
+  </p>
+  <p class="hint">Dernière sauvegarde : <strong>{lastBackup ?? "aucune pour l'instant"}</strong></p>
+  <div class="row-btns">
+    <button class="test" onclick={saveBackup} disabled={backupBusy}><Icon name="check" size={14} /> Sauvegarder maintenant</button>
+    <button class="test" onclick={() => guard(openBackups)}><Icon name="folder" size={14} /> Ouvrir le dossier</button>
+  </div>
+
   <h2 id="set-bilan">Bilan hebdomadaire</h2>
   <label class="check">
     <input type="checkbox" checked={app.settings.weeklyReviewAuto}
@@ -523,6 +549,9 @@
     border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
   }
   .test:hover { border-color: var(--accent); }
+  .test:disabled { opacity: 0.5; cursor: default; }
+  .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row-btns .test { margin-top: 4px; }
   .providers label {
     display: flex; gap: 10px; align-items: center; padding: 10px 12px;
     background: var(--surface); border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer;

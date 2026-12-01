@@ -45,6 +45,7 @@
   import { entryToast } from "./lib/format";
   import { formatDay, parseDateWord, today } from "./lib/dates";
   import { parseTabs } from "./lib/ui/tabs";
+  import { backupNow } from "./lib/backup";
   import Scene from "./components/scenes/Scene.svelte";
   import { effectiveBackground, sceneOf } from "./lib/theme";
   import { addTxn, ensureFinCategory, listFinCategories } from "./lib/db/finance";
@@ -343,7 +344,12 @@
     settingsReady.then(runGithubSync);
     const githubTimer = setInterval(runGithubSync, GITHUB_POLL_MS);
     // Agenda notifications, checked every 30 s while LifeOS runs (even hidden).
-    const remindTick = () => checkReminders(app.settings.notifyStyle).catch((e) => console.error("reminders", e));
+    // Daily backup (database + notes), checked with the reminders.
+    const dailyBackup = () => backupNow("daily").catch((e) => console.error("backup", e));
+    const remindTick = () => {
+      checkReminders(app.settings.notifyStyle).catch((e) => console.error("reminders", e));
+      dailyBackup();
+    };
     remindTick();
     const reminderTimer = setInterval(remindTick, REMINDER_INTERVAL_MS);
     reloadNoteFolders().catch(() => {});

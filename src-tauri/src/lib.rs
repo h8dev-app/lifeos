@@ -5,6 +5,7 @@
 //! keyring secrets, HTTP calls, and the pseudo-terminal of the Claude panel).
 //! All app logic lives in TypeScript under `src/`.
 
+mod backup;
 mod db;
 mod island;
 mod local_fetch;
@@ -85,7 +86,7 @@ fn run_widget(mut context: tauri::Context, kind: String) {
             widgets::widget_open_app
         ])
         .setup(move |app| {
-            db::setup(app)?;
+            db::setup(app, false)?;
             widgets::setup_widget(app, &kind)?;
             Ok(())
         })
@@ -138,6 +139,9 @@ fn run_main(context: tauri::Context) {
             widgets::widget_open,
             widgets::widget_close,
             island::island_notify,
+            backup::backup_prepare,
+            backup::backup_latest,
+            backup::backup_open,
             pty::command_exists,
             pty::pty_spawn,
             pty::pty_write,
@@ -145,7 +149,7 @@ fn run_main(context: tauri::Context) {
             pty::pty_kill
         ])
         .setup(|app| {
-            db::setup(app)?;
+            db::setup(app, true)?;
             setup_tray(app)?;
             setup_shortcut(app.handle());
             setup_autostart(app.handle());

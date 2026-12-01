@@ -18,6 +18,7 @@ import { defaultLayout, normalizeLayout, type Block } from "./dashboard/layout";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { applyAppearance } from "./theme";
+import { getDb } from "./db/client";
 import { listMilestones, listProjects } from "./db/projects";
 import type { Milestone, Project } from "./projects/projects";
 
@@ -117,6 +118,8 @@ export async function toggleScreenWidget(kind: string): Promise<void> {
 
 /** At start-up: reopen the pinned widgets; follow the ones closed by their ✕. */
 export async function restoreScreenWidgets(): Promise<void> {
+  // Opening the database runs its migrations: done here first, never by a widget.
+  await getDb();
   app.screenWidgets = await loadScreenWidgets();
   for (const kind of app.screenWidgets) invoke("widget_open", { kind }).catch((e) => console.error("widget", e));
   await listen<string>("widget://closed", (e) => {
