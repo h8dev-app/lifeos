@@ -88,9 +88,9 @@
 </script>
 
 <div class="filters glass">
-  <div class="seg" role="radiogroup" aria-label="Type">
+  <div class="ui-seg" role="radiogroup" aria-label="Type">
     {#each KINDS as k (k.v)}
-      <button role="radio" aria-checked={kind === k.v} class:on={kind === k.v} onclick={() => (kind = k.v)}>{k.label}</button>
+      <button role="radio" aria-checked={kind === k.v} onclick={() => (kind = k.v)}>{k.label}</button>
     {/each}
   </div>
   <Select label="Catégorie" bind:value={category} options={catFilter} />
@@ -168,13 +168,10 @@
   .filters, .selbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); }
   .selbar { margin-top: 8px; border: 1px solid var(--accent); }
   .grow { flex: 1; }
-  button { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
-  button:hover { border-color: var(--accent); }
+  .selbar button { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+  .selbar button:hover { border-color: var(--accent); }
   .danger { color: var(--error); }
   .warn { font-size: 13px; color: var(--error); }
-  .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-  .seg button { border: none; border-radius: 0; background: transparent; color: var(--text-muted); }
-  .seg button.on { background: var(--surface-strong); color: var(--text); }
   .search { display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-muted); }
   .search input { border: none; background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 6px 0; outline: none; width: 160px; }
   .totals { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }

@@ -65,14 +65,14 @@
 
 <div class="bar glass">
   <span class="title">Sur</span>
-  <div class="seg" role="radiogroup" aria-label="Période">
+  <div class="ui-seg" role="radiogroup" aria-label="Période">
     {#each PERIODS as n (n)}
-      <button role="radio" aria-checked={period === n} class:on={period === n} onclick={() => (period = n)}>{n} mois</button>
+      <button role="radio" aria-checked={period === n} onclick={() => (period = n)}>{n} mois</button>
     {/each}
   </div>
   <span class="range">{monthLabel(months[0])} → {monthLabel(months[months.length - 1])}</span>
   <span class="grow"></span>
-  <button class="toggle" onclick={() => (asTable = !asTable)}>{asTable ? "Voir les graphiques" : "Voir en tableau"}</button>
+  <button class="ui-btn sm" onclick={() => (asTable = !asTable)}>{asTable ? "Voir les graphiques" : "Voir en tableau"}</button>
 </div>
 
 <div class="kpis">
@@ -145,11 +145,6 @@
   .title { font-size: 13px; color: var(--text-muted); }
   .range { font-size: 13px; color: var(--text-muted); text-transform: capitalize; }
   .grow { flex: 1; }
-  .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-  .seg button { border: none; background: transparent; color: var(--text-muted); padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  .seg button.on { background: var(--surface-strong); color: var(--text); }
-  .toggle { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-  .toggle:hover { border-color: var(--accent); }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
   @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }

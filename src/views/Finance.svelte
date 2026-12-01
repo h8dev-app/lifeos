@@ -73,9 +73,9 @@
 
 <div class="finance">
   <div class="toolbar glass">
-    <nav class="tabs" aria-label="Sections">
+    <nav class="ui-seg" aria-label="Sections">
       {#each TABS as t (t.id)}
-        <button class:on={tab === t.id} aria-current={tab === t.id ? "page" : undefined} onclick={() => (tab = t.id)}>
+        <button aria-pressed={tab === t.id} aria-current={tab === t.id ? "page" : undefined} onclick={() => (tab = t.id)}>
           <Icon name={t.icon} size={14} /> {t.label}
         </button>
       {/each}
@@ -83,13 +83,13 @@
     <span class="grow"></span>
     {#if tab !== "categories"}
       <div class="month">
-        <button class="icon" aria-label="Mois précédent" onclick={() => (month = addMonths(month, -1))}><Icon name="chevron-left" size={16} /></button>
+        {#if month !== thisMonth}<button class="ui-btn sm" onclick={() => (month = thisMonth)}>Ce mois</button>{/if}
+        <button class="ui-btn icon" aria-label="Mois précédent" onclick={() => (month = addMonths(month, -1))}><Icon name="chevron-left" size={16} /></button>
         <span class="mlabel">{monthLabel(month)}</span>
-        <button class="icon" aria-label="Mois suivant" onclick={() => (month = addMonths(month, 1))}><Icon name="chevron-right" size={16} /></button>
-        {#if month !== thisMonth}<button class="today" onclick={() => (month = thisMonth)}>Ce mois</button>{/if}
+        <button class="ui-btn icon" aria-label="Mois suivant" onclick={() => (month = addMonths(month, 1))}><Icon name="chevron-right" size={16} /></button>
       </div>
     {/if}
-    <button class="primary" onclick={() => (txnDialog = { txn: null, kind: "expense" })}><Icon name="plus" size={15} /> Opération</button>
+    <button class="ui-btn primary" onclick={() => (txnDialog = { txn: null, kind: "expense" })}><Icon name="plus" size={15} /> Opération</button>
   </div>
 
   <div class="body">
@@ -127,19 +127,11 @@
 
 <style>
   .finance { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
-  .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); }
+  .toolbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: 6px 8px; border-radius: var(--radius); }
   .grow { flex: 1; }
   button { font: inherit; cursor: pointer; }
-  .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
-  .tabs button { display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent; color: var(--text-muted); padding: 5px 11px; border-radius: 7px; font-size: 13px; }
-  .tabs button:hover { color: var(--text); }
-  .tabs button.on { background: var(--surface-strong); color: var(--text); box-shadow: var(--pill-shadow, none); }
   .month { display: flex; align-items: center; gap: 4px; }
-  .mlabel { min-width: 130px; text-align: center; font-weight: 600; font-size: 14px; text-transform: capitalize; }
-  .icon { display: inline-flex; padding: 5px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
-  .icon:hover, .today:hover { border-color: var(--accent); }
-  .today { padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; }
-  .primary { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; border: none; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 14px; }
+  .mlabel { min-width: 130px; text-align: center; font-weight: 600; font-size: var(--fs-md); text-transform: capitalize; }
   .body { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
   .page { display: flex; flex-direction: column; }
   .loading { color: var(--text-muted); padding: 20px; }

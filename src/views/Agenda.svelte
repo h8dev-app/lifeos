@@ -209,18 +209,20 @@
 <section class="agenda">
   <div class="toolbar glass">
     <div class="nav">
-      <button onclick={() => shift(-1)} aria-label="Précédent"><Icon name="chevron-left" /></button>
-      <button onclick={() => (anchor = t)}>Aujourd'hui</button>
-      <button onclick={() => shift(1)} aria-label="Suivant"><Icon name="chevron-right" /></button>
+      <button class="ui-btn icon" onclick={() => shift(-1)} aria-label="Précédent" title="Précédent"><Icon name="chevron-left" size={16} /></button>
+      <button class="ui-btn icon" onclick={() => shift(1)} aria-label="Suivant" title="Suivant"><Icon name="chevron-right" size={16} /></button>
     </div>
     <h2>{title}</h2>
-    <div class="seg" role="group" aria-label="Vue">
-      <button class:on={mode === "week"} onclick={() => (mode = "week")}>Semaine</button>
-      <button class:on={mode === "month"} onclick={() => (mode = "month")}>Mois</button>
-    </div>
+    {#if !(mode === "week" ? week.includes(t) : anchor.slice(0, 7) === t.slice(0, 7))}
+      <button class="ui-btn sm" onclick={() => (anchor = t)}>Aujourd'hui</button>
+    {/if}
     <span class="grow"></span>
-    <button class="secondary" onclick={() => openNew("memo")}><Icon name="pin" size={15} /> Pense-bête</button>
-    <button class="primary" onclick={() => openNew("event")}><Icon name="plus" size={15} /> Rendez-vous</button>
+    <span class="ui-seg" role="group" aria-label="Vue">
+      <button aria-pressed={mode === "week"} onclick={() => (mode = "week")}>Semaine</button>
+      <button aria-pressed={mode === "month"} onclick={() => (mode = "month")}>Mois</button>
+    </span>
+    <button class="ui-btn" onclick={() => openNew("memo")}><Icon name="pin" size={15} /> Pense-bête</button>
+    <button class="ui-btn primary" onclick={() => openNew("event")}><Icon name="plus" size={15} /> Rendez-vous</button>
   </div>
 
   {#if mode === "week"}
@@ -327,18 +329,10 @@
 
 <style>
   .agenda { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
-  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); }
-  .toolbar h2 { margin: 0; font-size: 18px; font-weight: 600; min-width: 200px; }
+  .toolbar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: 6px 8px; border-radius: var(--radius); }
+  .toolbar h2 { margin: 0 6px; font-size: var(--fs-lg); font-weight: 600; text-transform: capitalize; }
   .nav { display: flex; gap: 4px; }
-  button {
-    background: var(--surface); border: 1px solid var(--border); color: var(--text);
-    border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 14px;
-  }
-  button:hover { border-color: var(--accent); }
-  .primary { background: var(--accent); color: var(--on-accent); border: none; font-weight: 600; }
-  .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-  .seg button { border: none; border-radius: 0; background: transparent; color: var(--text-muted); }
-  .seg button.on { background: var(--surface-strong); color: var(--text); }
+  button { font: inherit; cursor: pointer; }
   .grow { flex: 1; }
 
   /* week */
@@ -346,14 +340,19 @@
   .head { display: grid; grid-template-columns: 48px repeat(7, 1fr); border-bottom: 1px solid var(--border); }
   .dayhead { border-left: 1px solid var(--border); min-width: 0; }
   .dayhead.today .daylabel { color: var(--accent); font-weight: 700; }
-  .daylabel { display: block; width: 100%; background: none; border: none; border-radius: 0; padding: 6px; text-align: center; color: var(--text-muted); font-size: 13px; }
+  .daylabel {
+    display: block; width: calc(100% - 8px); margin: 4px; background: none; border: none; border-radius: var(--r-sm); padding: 5px;
+    text-align: center; color: var(--text-2); font-size: var(--fs-sm); text-transform: capitalize;
+  }
+  .daylabel:hover { background: var(--surface); color: var(--text); }
+  .dayhead.today .daylabel { background: var(--accent-soft); }
   .allday { display: flex; flex-direction: column; gap: 3px; padding: 4px; min-height: 30px; max-height: 120px; overflow: auto; }
   .allday.drop { background: var(--accent-soft); }
   .pdot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
   .chip span { overflow: hidden; text-overflow: ellipsis; }
   .chip {
     display: flex; align-items: center; gap: 4px; text-align: left; width: 100%;
-    font-size: 12px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border);
+    font-size: var(--fs-xs); padding: 3px 6px; border-radius: var(--r-xs); border: 1px solid var(--border); border-left-width: 3px;
     background: var(--surface-strong); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .chip span { overflow: hidden; text-overflow: ellipsis; }
@@ -366,35 +365,41 @@
   .hours { flex: 1; overflow: auto; min-height: 0; }
   .inner { position: relative; display: grid; grid-template-columns: 48px repeat(7, 1fr); }
   .gutter { position: relative; }
-  .hour { position: absolute; right: 6px; transform: translateY(-50%); font-size: 11px; color: var(--text-muted); }
+  .hour { position: absolute; right: 6px; transform: translateY(-50%); font: var(--fs-2xs) var(--mono); color: var(--text-muted); }
   .col {
     position: relative; border-left: 1px solid var(--border); cursor: cell;
     background-image: repeating-linear-gradient(to bottom, var(--border) 0, var(--border) 1px, transparent 1px, transparent 48px);
   }
   .col.today { background-color: var(--accent-faint); }
   .col.drop { background-color: var(--accent-soft); }
+  /* Appointments: tinted block with a solid left edge. */
   .event {
     position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
-    padding: 3px 6px; border-radius: 6px; overflow: hidden; text-align: left; cursor: grab;
-    background: var(--accent-soft); border: 1px solid var(--accent); font-size: 12px;
+    padding: 4px 7px; border-radius: var(--r-sm); overflow: hidden; text-align: left; cursor: grab; color: var(--text);
+    background: color-mix(in srgb, var(--accent) 20%, var(--panel)); border: none; border-left: 3px solid var(--accent);
+    font-size: var(--fs-xs); box-shadow: var(--e-1); transition: transform var(--dur-1), box-shadow var(--dur-2);
   }
-  .event.memo { background: color-mix(in srgb, var(--warn) 22%, transparent); border-color: var(--warn); }
-  .event .time { color: var(--text-muted); font-size: 11px; }
+  .event:hover { box-shadow: var(--e-2); transform: translateY(-1px); }
+  .event.memo { background: color-mix(in srgb, var(--warn) 20%, var(--panel)); border-left-color: var(--warn); }
+  .event .time { color: var(--text-2); font: var(--fs-2xs) var(--mono); }
   .etitle { font-weight: 600; line-height: 1.2; }
   .loc { color: var(--text-muted); font-size: 11px; }
-  .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--error); pointer-events: none; }
+  .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--error); pointer-events: none; z-index: 2; }
+  .now::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--error); }
 
   /* month */
   .month { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: auto; gap: 4px; flex: 1; min-height: 0; overflow: auto; padding: 8px; border-radius: var(--radius); }
   .mname { text-align: center; color: var(--text-muted); font-size: 12px; padding: 4px; }
   .cell {
-    display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 96px; text-align: left;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px; overflow: hidden;
+    display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 96px; text-align: left; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 6px; overflow: hidden;
+    transition: border-color var(--dur-2);
   }
+  .cell:hover { border-color: color-mix(in srgb, var(--text) 25%, transparent); }
   .cell.other { opacity: 0.45; }
-  .cell.today { border-color: var(--accent); }
-  .num { font-size: 13px; font-weight: 600; }
-  .cell.today .num { color: var(--accent); }
+  .cell.today { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-faint); }
+  .num { align-self: flex-start; min-width: 22px; padding: 1px 6px; border-radius: var(--r-pill); font-size: var(--fs-sm); font-weight: 600; text-align: center; }
+  .cell.today .num { background: var(--accent); color: var(--on-accent); }
   .mitem { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
   .more { font-size: 11px; color: var(--text-muted); }
 </style>
