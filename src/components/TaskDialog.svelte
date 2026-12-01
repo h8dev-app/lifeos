@@ -232,9 +232,9 @@
         {#if !task}<span class="hints" title="Entrée : créer · Ctrl+Entrée : créer et en ajouter une autre"><span class="ui-kbd">Ctrl ↵</span> et une autre</span>{/if}
         {#if task && ondelete}
           {#if confirmDelete}
-            <button type="button" class="danger" onclick={ondelete}>Confirmer la suppression</button>
+            <button type="button" class="ui-btn danger" onclick={ondelete}>Confirmer la suppression</button>
           {:else}
-            <button type="button" class="ghost" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size={14} /> Supprimer</button>
+            <button type="button" class="ui-btn ghost" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size={14} /> Supprimer</button>
           {/if}
         {/if}
         <span class="grow"></span>
@@ -269,15 +269,7 @@
   input:focus { border-color: var(--accent); }
   .actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
   .grow { flex: 1; }
-  button {
-    background: var(--surface); border: 1px solid var(--border); color: var(--text);
-    border-radius: 8px; padding: 7px 14px; cursor: pointer; font: inherit; font-size: 14px;
-  }
-  .primary { border-color: var(--accent); color: var(--accent); }
-  .primary:disabled { opacity: 0.4; cursor: default; }
-  .ghost { background: none; border-color: transparent; color: var(--text-muted); }
-  .ghost:hover { color: var(--error); }
-  .danger { color: var(--error); border-color: var(--error); }
+  button { cursor: pointer; font: inherit; }
   h2 { display: flex; align-items: center; justify-content: space-between; }
   .parsed, .dchips { display: flex; flex-wrap: wrap; gap: 6px; }
   .perr { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--error); font-size: var(--fs-xs); }

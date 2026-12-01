@@ -398,7 +398,7 @@
       </label>
     {/each}
   </div>
-  <button class="test" onclick={testNotify}><Icon name="bell" size={14} /> Essayer</button>
+  <div class="row-btns"><button class="ui-btn" onclick={testNotify}><Icon name="bell" size={14} /> Essayer</button></div>
 
   <h2 id="set-demarrage">Démarrage</h2>
   <label class="check">
@@ -415,8 +415,8 @@
   </p>
   <p class="hint">Dernière sauvegarde : <strong>{lastBackup ?? "aucune pour l'instant"}</strong></p>
   <div class="row-btns">
-    <button class="test" onclick={saveBackup} disabled={backupBusy}><Icon name="check" size={14} /> Sauvegarder maintenant</button>
-    <button class="test" onclick={() => guard(openBackups)}><Icon name="folder" size={14} /> Ouvrir le dossier</button>
+    <button class="ui-btn" onclick={saveBackup} disabled={backupBusy}><Icon name="check" size={14} /> Sauvegarder maintenant</button>
+    <button class="ui-btn" onclick={() => guard(openBackups)}><Icon name="folder" size={14} /> Ouvrir le dossier</button>
   </div>
 
   <h2 id="set-bilan">Bilan hebdomadaire</h2>
@@ -489,11 +489,11 @@
       <label for={k.name}>{k.label}</label>
       {#if keySet[k.name]}
         <span class="ok"><Icon name="check" size={14} /> enregistrée</span>
-        <button onclick={() => removeKey(k.name)}>Supprimer</button>
+        <button class="ui-btn sm danger" onclick={() => removeKey(k.name)}>Supprimer</button>
       {:else}
         <input id={k.name} type="password" autocomplete="off" placeholder="Colle ta clé ici"
           bind:value={keyInput[k.name]} onkeydown={(e) => e.key === "Enter" && saveKey(k.name)} />
-        <button onclick={() => saveKey(k.name)}>Enregistrer</button>
+        <button class="ui-btn sm primary" onclick={() => saveKey(k.name)}>Enregistrer</button>
       {/if}
     </div>
   {/each}
@@ -595,14 +595,8 @@
   .tabs .mv:disabled { opacity: 0.3; cursor: default; }
   .widgets { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; }
   .providers { display: flex; flex-direction: column; gap: 6px; }
-  .test {
-    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 7px 14px; border-radius: 8px;
-    border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
-  }
-  .test:hover { border-color: var(--accent); }
-  .test:disabled { opacity: 0.5; cursor: default; }
   .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-  .row-btns .test { margin-top: 4px; }
+  .row-btns { margin-top: 4px; }
   .providers label {
     display: flex; gap: 10px; align-items: center; padding: 10px 12px;
     background: var(--surface); border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer;
@@ -622,7 +616,8 @@
   }
   input:focus { border-color: var(--accent); }
   .key { display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
-  button {
+  /* Zero specificity: never wins over the shared .ui-btn buttons. */
+  button:where(:not([class*="ui-"])) {
     background: var(--surface); border: 1px solid var(--border); color: var(--text);
     border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px;
   }

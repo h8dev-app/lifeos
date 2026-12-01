@@ -63,11 +63,12 @@
     if (done) say(`« ${t.title} » faite.`, "ok", { label: "Annuler", run: () => run(() => setTaskDone(t.id, false)) });
   }
 
-  // N: new task (when not typing).
+  // Ctrl+N: new task (anywhere, even from the command bar); N alone when not typing.
   function onWindowKey(e: KeyboardEvent) {
+    if (e.key.toLowerCase() !== "n" || e.altKey || editing || creating) return;
     const el = e.target as HTMLElement;
-    if (e.key.toLowerCase() !== "n" || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (el.closest("input, textarea, [contenteditable], .xterm") || editing || creating) return;
+    const typing = !!el.closest("input, textarea, [contenteditable], .xterm");
+    if (!(e.ctrlKey || e.metaKey) && typing) return;
     e.preventDefault();
     creating = "todo";
   }
@@ -237,7 +238,7 @@
         ...app.projects.map((p) => ({ value: p.id, label: p.name, color: p.color })),
       ]} />
     {/if}
-    <button class="ui-btn primary" onclick={() => (creating = "todo")} title="Nouvelle tâche (N)"><Icon name="plus" size={15} /> Nouvelle tâche <span class="kbd-on">N</span></button>
+    <button class="ui-btn primary" onclick={() => (creating = "todo")} title="Nouvelle tâche (Ctrl+N)"><Icon name="plus" size={15} /> Nouvelle tâche <span class="kbd-on">Ctrl N</span></button>
   </div>
 
   {#if mode === "due"}
@@ -260,7 +261,7 @@
           </div>
         {/each}
       {:else}
-        <div class="ui-empty"><b>Rien à faire</b>Ajoute une tâche avec <span class="ui-kbd">N</span> ou <code>/tache</code></div>
+        <div class="ui-empty"><b>Rien à faire</b>Ajoute une tâche avec <span class="ui-kbd">Ctrl N</span> ou <code>/tache</code></div>
       {/each}
     </div>
   {:else}

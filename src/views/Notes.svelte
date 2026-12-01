@@ -146,7 +146,7 @@
 
 <div class="notes">
   <aside class="glass scrolls">
-    <button class="new" onclick={() => (creating = true)}><Icon name="plus" size={15} /> Nouvelle note</button>
+    <button class="ui-btn primary" onclick={() => (creating = true)}><Icon name="plus" size={15} /> Nouvelle note</button>
     <input class="search" placeholder="Rechercher dans les notes…" bind:value={search} aria-label="Rechercher" />
 
     <nav aria-label="Catégories">
@@ -267,11 +267,6 @@
   .confirm-actions button { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
   .confirm-actions .danger { color: var(--error); border-color: var(--error); }
   aside { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; padding: 14px; border-radius: var(--radius); }
-  .new {
-    background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px;
-    padding: 9px 12px; font: inherit; font-weight: 600; cursor: pointer;
-  }
-  .new:hover { filter: brightness(1.1); }
   .search {
     background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
     padding: 8px 10px; color: var(--text); outline: none; font: inherit; font-size: 14px;
@@ -290,14 +285,15 @@
   .n { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .muted { color: var(--text-muted); }
   main { min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: auto; padding: 16px; border-radius: var(--radius); }
-  h2 { margin: 0 0 14px; font-size: 18px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
+  h2 { margin: 0 0 14px; font-size: var(--fs-lg); font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
   .card {
     display: flex; flex-direction: column; gap: 6px; text-align: left; min-height: 120px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
     padding: 14px; color: var(--text); cursor: pointer; font: inherit;
+    transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2), border-color var(--dur-2);
   }
-  .card:hover { border-color: var(--accent); background: var(--surface-strong); }
+  .card:hover { border-color: color-mix(in srgb, var(--text) 22%, transparent); background: var(--surface-strong); transform: translateY(-1px); box-shadow: var(--e-2); }
   .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .card { user-select: none; }
   .card.selected { border-color: var(--accent); background: var(--accent-soft); }

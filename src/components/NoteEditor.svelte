@@ -138,17 +138,17 @@
         { value: "", label: "Sans catégorie" },
         ...folders.map((f) => ({ value: f, label: f })),
       ]} />
-      <div class="seg" role="group" aria-label="Mode">
-        <button class:on={!preview} onclick={() => preview && togglePreview()}>Écrire</button>
-        <button class:on={preview} onclick={() => !preview && togglePreview()} title="Ctrl+E">Aperçu</button>
-      </div>
+      <span class="ui-seg" role="group" aria-label="Mode">
+        <button aria-pressed={!preview} onclick={() => preview && togglePreview()}>Écrire</button>
+        <button aria-pressed={preview} onclick={() => !preview && togglePreview()} title="Ctrl+E">Aperçu</button>
+      </span>
       {#if confirmDelete}
-        <button class="danger" onclick={ondelete}>Confirmer</button>
-        <button onclick={() => (confirmDelete = false)}>Annuler</button>
+        <button class="ui-btn sm danger" onclick={ondelete}>Mettre à la corbeille</button>
+        <button class="ui-btn sm ghost" onclick={() => (confirmDelete = false)}>Annuler</button>
       {:else}
-        <button class="icon" onclick={() => (confirmDelete = true)} title="Mettre à la corbeille" aria-label="Supprimer"><Icon name="trash-2" /></button>
+        <button class="ui-btn ghost icon" onclick={() => (confirmDelete = true)} title="Mettre à la corbeille" aria-label="Supprimer"><Icon name="trash-2" size={15} /></button>
       {/if}
-      <button class="icon close" onclick={close} title="Fermer (Échap)" aria-label="Fermer la note"><Icon name="x" /></button>
+      <button class="ui-btn ghost icon" onclick={close} title="Fermer (Échap)" aria-label="Fermer la note"><Icon name="x" size={16} /></button>
     </div>
   </header>
 
@@ -171,20 +171,10 @@
   .crumbs { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; }
   .folder { color: var(--text-muted); font-size: 14px; white-space: nowrap; }
   .sep { color: var(--border); }
-  .title { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title { font-size: var(--fs-lg); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .state { color: var(--text-muted); font-size: 12px; margin-left: 8px; white-space: nowrap; }
   .tools { display: flex; align-items: center; gap: 6px; }
-  button {
-    background: var(--surface); border: 1px solid var(--border); color: var(--text);
-    border-radius: 8px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px;
-  }
-  button:hover { border-color: var(--accent); }
   .tools :global(.trigger) { font-size: 13px; padding: 5px 10px; }
-  .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-  .seg button { border: none; border-radius: 0; background: transparent; color: var(--text-muted); }
-  .seg button.on { background: var(--surface-strong); color: var(--text); }
-  .icon { width: 32px; padding: 5px 0; text-align: center; }
-  .close { font-size: 15px; }
   .danger { color: var(--error); border-color: var(--error); }
   textarea, .md {
     flex: 1; min-height: 0; overflow: auto; width: 100%;
