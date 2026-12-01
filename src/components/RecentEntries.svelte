@@ -19,7 +19,7 @@
 <section>
   {#if !bare}<h2>Dernières entrées</h2>{/if}
   {#if entries.length === 0}
-    <p class="empty">Aucune entrée. Essaie <code>/sport course 5km 28min</code>.</p>
+    <p class="empty">Rien de noté pour l'instant. Essaie <code>/sport course 5km 28min</code>.</p>
   {:else}
     <ul>
       {#each entries as e (e.id)}
@@ -29,7 +29,7 @@
           <span class="name">{cat?.name ?? "?"}</span>
           <span class="data">{cat ? formatEntryData(cat, e.data) : ""}</span>
           <span class="when">{formatWhen(e.occurredAt)}</span>
-          <button title="Supprimer" aria-label="Supprimer l'entrée" onclick={() => ondelete(e.id)}>×</button>
+          <button title="Retirer du journal" aria-label="Retirer {cat?.name ?? ''} du {formatWhen(e.occurredAt)}" onclick={() => ondelete(e.id)}><Icon name="trash-2" size={14} /></button>
         </li>
       {/each}
     </ul>
@@ -53,8 +53,9 @@
   .data { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .when { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
   button {
-    background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;
-    opacity: 0; transition: opacity 0.15s;
+    display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: 6px;
+    background: none; border: none; color: var(--text-muted); cursor: pointer;
+    opacity: 0.35; transition: opacity 0.15s;
   }
   li:hover button, button:focus-visible { opacity: 1; }
   button:hover { color: var(--error); }

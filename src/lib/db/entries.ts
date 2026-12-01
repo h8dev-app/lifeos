@@ -58,6 +58,12 @@ export async function deleteEntry(id: string): Promise<void> {
   await db.execute("UPDATE entries SET deleted_at = $1, updated_at = $1 WHERE id = $2", [now, id]);
 }
 
+/** Undo deleteEntry. */
+export async function restoreEntry(id: string): Promise<void> {
+  const db = await getDb();
+  await db.execute("UPDATE entries SET deleted_at = NULL, updated_at = $1 WHERE id = $2", [nowIso(), id]);
+}
+
 /** Entries whose `occurred_at` is in `[fromIso, toIso)`, oldest first. */
 export async function listEntriesBetween(fromIso: string, toIso: string): Promise<RecentEntry[]> {
   const db = await getDb();

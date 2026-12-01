@@ -281,9 +281,9 @@ export function todayLayout(current: Block[], newId: () => string): Block[] {
     ["notes", 0, 0.72, 0.28, 0.28],
     ["tasks", 0.295, 0, 0.42, 0.62, { scope: "today" }],
     ["week", 0.295, 0.64, 0.42, 0.36],
-    ["habits", 0.73, 0, 0.27, 0.28],
-    ["budget", 0.73, 0.3, 0.27, 0.32],
-    ["projects", 0.73, 0.64, 0.27, 0.36],
+    ["habits", 0.73, 0, 0.27, 0.38],
+    ["budget", 0.73, 0.4, 0.27, 0.28],
+    ["projects", 0.73, 0.7, 0.27, 0.3],
   ];
   const used = new Set<string>();
   return plan.map(([type, x, y, w, h, opts]) => {
@@ -293,4 +293,23 @@ export function todayLayout(current: Block[], newId: () => string): Block[] {
       ? { ...old, x, y, w, h }
       : { id: newId(), type, title: null, options: { ...BLOCK_TYPES[type].defaults, ...(opts ?? {}) }, x, y, w, h };
   });
+}
+
+/**
+ * The right column of the first "Aujourd'hui" arrangement (0.23) gave the
+ * habits too little room. When those three blocks are still exactly where
+ * that version put them, give them the new sizes; anything moved by hand
+ * is left alone. Returns null when there is nothing to change.
+ */
+export function upgradeTodayColumn(blocks: Block[]): Block[] | null {
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.001;
+  const at = (b: Block | undefined, x: number, y: number, w: number, h: number) =>
+    !!b && near(b.x, x) && near(b.y, y) && near(b.w, w) && near(b.h, h);
+  const habits = blocks.find((b) => b.type === "habits");
+  const budget = blocks.find((b) => b.type === "budget");
+  const projects = blocks.find((b) => b.type === "projects");
+  if (!(at(habits, 0.73, 0, 0.27, 0.28) && at(budget, 0.73, 0.3, 0.27, 0.32) && at(projects, 0.73, 0.64, 0.27, 0.36))) return null;
+  return blocks.map((b) =>
+    b === habits ? { ...b, h: 0.38 } : b === budget ? { ...b, y: 0.4, h: 0.28 } : b === projects ? { ...b, y: 0.7, h: 0.3 } : b,
+  );
 }

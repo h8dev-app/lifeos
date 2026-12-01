@@ -15,7 +15,7 @@
   import AgendaToday from "./AgendaToday.svelte";
   import StatsBlock from "./StatsBlock.svelte";
   import { app, guard, reloadEntries, reloadTasks, say } from "../lib/app.svelte";
-  import { deleteEntry, listRecentEntries, type RecentEntry } from "../lib/db/entries";
+  import { deleteEntry, listRecentEntries, restoreEntry, type RecentEntry } from "../lib/db/entries";
   import { addTask, ensureTaskCategory, listProjectTasks, type Task } from "../lib/db/tasks";
   import { getNoteMeta, listNotes, readNote, saveNoteSafe, type NoteMeta } from "../lib/db/notes";
   import { parseTaskArgs } from "../lib/parsing/task";
@@ -192,11 +192,12 @@
   });
 
   async function remove(entryId: string) {
-    await guard(async () => {
+    const ok = await guard(async () => {
       await deleteEntry(entryId);
       await reloadEntries();
-      say("Entrée supprimée.");
+      return true;
     });
+    if (ok) say("Retiré du journal.", "ok", { label: "Annuler", run: () => guard(async () => { await restoreEntry(entryId); await reloadEntries(); }) });
   }
 
   // ------------------------------------------------------------ post-it

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addBlock, blockTitle, bringToFront, clampRect, DEFAULT_LAYOUT, defaultLayout, dragRect, normalizeLayout, readingOrder, removeBlock, snapRect, todayLayout, type Block, updateBlock,
+  addBlock, blockTitle, bringToFront, clampRect, DEFAULT_LAYOUT, defaultLayout, dragRect, normalizeLayout, readingOrder, removeBlock, snapRect, todayLayout, type Block, updateBlock, upgradeTodayColumn,
 } from "./layout";
 
 const r = (id: string, x: number, y: number, w: number, h: number): Block =>
@@ -89,5 +89,14 @@ describe("home layout", () => {
     const tasks = out.find((b) => b.type === "tasks")!;
     expect(tasks).toMatchObject({ id: "my-tasks", title: "Mes tâches", options: { scope: "open" }, x: 0.295, y: 0 });
     expect(out.every((b) => b.x + b.w <= 1.0001 && b.y + b.h <= 1.0001)).toBe(true);
+  });
+
+  it("first Aujourd'hui column gets roomier habits, only if untouched", () => {
+    const b = (id: string, type: Block["type"], x: number, y: number, w: number, h: number): Block => ({ id, type, title: null, options: {}, x, y, w, h });
+    const old = [b("h", "habits", 0.73, 0, 0.27, 0.28), b("b", "budget", 0.73, 0.3, 0.27, 0.32), b("p", "projects", 0.73, 0.64, 0.27, 0.36), b("t", "tasks", 0.3, 0, 0.4, 0.6)];
+    const up = upgradeTodayColumn(old)!;
+    expect(up.map((x) => [x.id, x.y, x.h])).toEqual([["h", 0, 0.38], ["b", 0.4, 0.28], ["p", 0.7, 0.3], ["t", 0, 0.6]]);
+    expect(upgradeTodayColumn(up)).toBeNull();
+    expect(upgradeTodayColumn([{ ...old[0], h: 0.5 }, old[1], old[2]])).toBeNull();
   });
 });

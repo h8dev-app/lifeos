@@ -14,7 +14,7 @@ import {
   saveScreenWidgets, type Settings,
 } from "./settings";
 import { countBlocks, listBlocks, saveBlockContent, saveLayout } from "./db/blocks";
-import { defaultLayout, normalizeLayout, type Block } from "./dashboard/layout";
+import { defaultLayout, normalizeLayout, type Block, upgradeTodayColumn } from "./dashboard/layout";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { applyAppearance } from "./theme";
@@ -97,6 +97,9 @@ export async function loadBlocks(): Promise<void> {
     await markBlocksImported();
   }
   app.blocks = await listBlocks();
+  // Home arranged by 0.23 and untouched since: roomier habits block.
+  const upgraded = upgradeTodayColumn(app.blocks);
+  if (upgraded) await saveBlocks(upgraded);
 }
 
 /** Save positions, sizes, order, added and removed blocks. A removed block pinned on the screen is unpinned. */

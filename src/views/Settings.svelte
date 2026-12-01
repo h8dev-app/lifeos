@@ -364,14 +364,14 @@
   </div>
 
   <h2 id="set-habitudes">Habitudes</h2>
-  <p class="hint">Les catégories créées avec <code>/cat</code> : chacune est une commande (<code>/sport</code>…). Supprimer masque aussi ses saisies (récupérables avec « Annuler »).</p>
+  <p class="hint">Tes habitudes, créées avec <code>/cat</code> : chacune devient une commande (<code>/sport</code>…) et une case dans le bloc « Habitudes du jour ». Supprimer une habitude masque aussi son historique (« Annuler » juste après pour revenir en arrière).</p>
   <ul class="habits">
     {#each app.categories.filter((c) => !c.isSystem) as c (c.id)}
       <li>
         <CategoryIcon icon={c.icon} color={c.color} size={16} />
         <span class="hname">{c.name}</span>
         <code>/{c.slug}</code>
-        <span class="hcount">{entryCounts.get(c.id) ?? 0} saisie{(entryCounts.get(c.id) ?? 0) > 1 ? "s" : ""}</span>
+        <span class="hcount">{(entryCounts.get(c.id) ?? 0) ? `notée ${entryCounts.get(c.id)} fois` : "jamais notée"}</span>
         {#if confirmHabit === c.id}
           <span class="hconfirm">Supprimer ?</span>
           <button class="ui-btn sm danger" onclick={() => removeHabit(c)}>Oui</button>
