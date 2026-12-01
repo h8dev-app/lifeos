@@ -106,7 +106,7 @@ export const BLOCK_TYPES: Record<BlockType, BlockTypeDef> = {
     minW: 420, minH: 130, size: { w: 0.44, h: 0.3 }, defaults: {},
   },
   habits: {
-    label: "Habitudes du jour", desc: "Tes habitudes en un clic, et ce qui est déjà fait aujourd'hui.", icon: "flame",
+    label: "Habitudes du jour", desc: "Un clic = +1 ; une habitude avec des sous-habitudes (Sport › Salle) les déplie.", icon: "flame",
     minW: 220, minH: 130, size: { w: 0.27, h: 0.27 }, defaults: {},
   },
   budget: {

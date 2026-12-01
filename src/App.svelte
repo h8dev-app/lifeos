@@ -48,7 +48,7 @@
   import { parseTabs } from "./lib/ui/tabs";
   import { matchTitle, resolveHabitCommand } from "./lib/habits/habits";
   import { checkAgendaHabits } from "./lib/habits/checkins";
-  import HabitsPanel from "./components/HabitsPanel.svelte";
+  import Habits from "./views/Habits.svelte";
   import type { PaletteAction } from "./lib/commands/palette";
   import { backupNow } from "./lib/backup";
   import Scene from "./components/scenes/Scene.svelte";
@@ -361,7 +361,7 @@
     else if (a.kind === "project") { app.openProjectId = a.id; app.view = "projects"; }
     else if (a.kind === "note") { app.openNoteId = a.id; app.view = "notes"; }
     else if (a.kind === "agenda") { app.openAgendaDay = a.day; app.view = "agenda"; }
-    else if (a.kind === "habits") app.habitPanel = "";
+    else if (a.kind === "habits") app.view = "habits";
   }
 
   function onKeyup(e: KeyboardEvent) {
@@ -450,9 +450,6 @@
 
 <svelte:window onkeydown={onKeydown} onkeyup={onKeyup} onblur={() => (app.showKeys = false)} />
 
-{#if app.habitPanel !== null}
-  <HabitsPanel onclose={() => (app.habitPanel = null)} />
-{/if}
 {#if app.quickEntry !== undefined}
   <QuickEntry categoryId={app.quickEntry} onclose={() => (app.quickEntry = undefined)} />
 {/if}
@@ -476,6 +473,7 @@
           {:else if app.view === "tasks"}<Tasks />
           {:else if app.view === "projects"}<Projects />
           {:else if app.view === "agenda"}<Agenda />
+          {:else if app.view === "habits"}<Habits />
           {:else if app.view === "finance"}<Finance />
           {:else if app.view === "notes"}<Notes />
           {:else if app.view === "activity"}<Activity />

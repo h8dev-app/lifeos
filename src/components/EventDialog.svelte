@@ -9,6 +9,7 @@
   import type { EventInput } from "../lib/db/events";
   import { app } from "../lib/app.svelte";
   import { matchTitle } from "../lib/habits/habits";
+  import HabitPicker from "./HabitPicker.svelte";
 
   // Create or edit an appointment / memo. `event` null = creation with `initial`.
   let {
@@ -38,22 +39,14 @@
   let description = $state(src?.description ?? "");
   let remind = $state(String(src ? src.remindMinutes : defaultReminder(init.kind)));
   let project = $state(src?.projectId ?? init.projectId ?? "");
-  // Habit it counts for once over. "auto" follows the title until chosen by hand.
+  // Habit it counts for once over. Not chosen by hand: follows the title.
   const habitList = $derived(app.categories.filter((c) => !c.isSystem));
-  const habitOptions = $derived([
-    { value: "", label: "Aucune" },
-    ...habitList.flatMap((h) => [
-      { value: `${h.id}|`, label: h.name, color: h.color ?? undefined },
-      ...app.habitSubs.filter((s) => s.habitId === h.id).map((s) => ({ value: `${h.id}|${s.id}`, label: `${h.name} › ${s.name}`, color: h.color ?? undefined })),
-    ]),
-  ]);
   // svelte-ignore state_referenced_locally
-  let habitPicked = $state<string | null>(src && src.habitId !== null ? (src.habitId ? `${src.habitId}|${src.habitSubId ?? ""}` : "") : null);
-  const habitAuto = $derived.by(() => {
-    const ref = matchTitle(title, habitList, app.habitSubs);
-    return ref ? `${ref.habitId}|${ref.subId ?? ""}` : "";
-  });
-  const habitValue = $derived(habitPicked ?? habitAuto);
+  let picked = $state<{ habitId: string | null; subId: string | null } | null>(
+    src && src.habitId !== null ? { habitId: src.habitId || null, subId: src.habitSubId } : null,
+  );
+  const auto = $derived(matchTitle(title, habitList, app.habitSubs));
+  const habitNow = $derived(picked ?? (auto ? { habitId: auto.habitId, subId: auto.subId } : { habitId: null, subId: null }));
   let confirmDelete = $state(false);
   let input: HTMLInputElement;
 
@@ -88,8 +81,8 @@
       noteId: src?.noteId ?? null,
       projectId: project || null,
       // Not chosen by hand: keep following the title (null); chosen "Aucune": "".
-      habitId: habitPicked === null ? (habitAuto ? habitAuto.split("|")[0] : null) : habitPicked ? habitPicked.split("|")[0] : "",
-      habitSubId: habitValue ? habitValue.split("|")[1] || null : null,
+      habitId: picked === null ? (auto ? auto.habitId : null) : picked.habitId ?? "",
+      habitSubId: habitNow.habitId ? habitNow.subId : null,
     });
   }
 
@@ -139,8 +132,9 @@
 
       {#if habitList.length}
         <div class="field"><span class="label">Compte pour l'habitude <small>(+1 une fois passé)</small></span>
-          <Select label="Habitude" value={habitValue} onchange={(v) => (habitPicked = v)} options={habitOptions} />
-          {#if habitPicked === null && habitAuto}<span class="hint">Trouvé d'après le titre.</span>{/if}
+          <HabitPicker label="Habitude" habitId={habitNow.habitId} subId={habitNow.subId}
+            onchange={(h, s) => (picked = { habitId: h, subId: s })} />
+          {#if picked === null && auto}<span class="hint">Trouvé d'après le titre.</span>{/if}
         </div>
       {/if}
 

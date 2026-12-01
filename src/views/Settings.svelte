@@ -346,8 +346,8 @@
   </div>
 
   <h2 id="set-habitudes">Habitudes</h2>
-  <p class="hint">Tes habitudes et leurs sous-habitudes (Sport › Salle, Course…), leurs objectifs, leur historique : tout se gère dans « Mes habitudes ». Un rendez-vous de l'agenda peut compter pour une habitude : +1 une fois passé.</p>
-  <div class="row-btns"><button class="ui-btn" onclick={() => (app.habitPanel = "")}><Icon name="flame" size={14} /> Mes habitudes</button></div>
+  <p class="hint">Tes habitudes et leurs sous-habitudes (Sport › Salle, Course…), leurs objectifs, leur historique : tout se gère dans l'onglet Habitudes. Un rendez-vous de l'agenda peut compter pour une habitude : +1 une fois passé.</p>
+  <div class="row-btns"><button class="ui-btn" onclick={() => (app.view = "habits")}><Icon name="flame" size={14} /> Ouvrir Habitudes</button></div>
 
   <h2 id="set-notifs">Notifications</h2>
   <p class="hint">Rappels de l'agenda (rendez-vous, pense-bêtes), même quand LifeOS est caché.</p>

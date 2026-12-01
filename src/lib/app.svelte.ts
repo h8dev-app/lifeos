@@ -24,7 +24,7 @@ import type { HabitSub } from "./habits/habits";
 import { listMilestones, listProjects } from "./db/projects";
 import type { Milestone, Project } from "./projects/projects";
 
-export type View = "dashboard" | "tasks" | "projects" | "agenda" | "finance" | "notes" | "activity" | "claude" | "settings";
+export type View = "dashboard" | "tasks" | "projects" | "agenda" | "habits" | "finance" | "notes" | "activity" | "claude" | "settings";
 
 /** Entry proposed by the AI, waiting for the user's confirmation. */
 export interface PendingEntry {
@@ -59,8 +59,8 @@ export const app = $state({
   /** Sub-habits (Sport › Salle…) and weekly goals, loaded with the habits. */
   habitSubs: [] as HabitSub[],
   habitGoals: new Map<string, number>(),
-  /** Open the habits panel (null = closed, "" = list, else that habit). */
-  habitPanel: null as string | null,
+  /** Habit to show when the Habitudes view opens. */
+  openHabitId: null as string | null,
   /** Note categories (folders), for #autocompletion. */
   noteFolders: [] as string[],
   /** /help dialog: null = closed, "" = all commands, "tache" = that command. */

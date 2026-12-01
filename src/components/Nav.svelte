@@ -92,7 +92,7 @@
   .now { font: 500 var(--fs-sm) var(--font); color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: var(--loose-shadow); }
   .now b { color: var(--text); font-weight: 600; }
   /* Small screens: the search keeps its icon and key, the date goes. */
-  @media (max-width: 1340px) {
+  @media (max-width: 1440px) {
     .search { width: auto; }
     .slabel { display: none; }
   }

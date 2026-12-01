@@ -276,7 +276,7 @@
               {/each}
               {#each habitGroups(d) as g (g.cat.id)}
                 <button class="chip entry" title="{g.cat.name} : {g.n} fois ce jour-là (détails)" style:border-color={g.cat.color ?? "var(--border)"}
-                  onclick={() => (app.habitPanel = g.cat.id)}>
+                  onclick={() => { app.openHabitId = g.cat.id; app.view = "habits"; }}>
                   <CategoryIcon icon={g.cat.icon} color={g.cat.color} size={12} /> <span>{g.cat.name}{g.n > 1 ? ` ×${g.n}` : ""}</span>
                 </button>
               {/each}

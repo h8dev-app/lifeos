@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
-  import Select from "./Select.svelte";
+  import HabitPicker from "./HabitPicker.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import { app, guard, reloadEntries, say } from "../lib/app.svelte";
   import { addEntry, listRecentEntries } from "../lib/db/entries";
@@ -102,26 +102,14 @@
     <form onsubmit={save}>
       <h2 id="qe-title">
         {#if category}<CategoryIcon icon={category.icon} color={category.color} size={18} />{/if}
-        Noter une habitude
+        {category ? `${category.name} +1` : "Noter une habitude"}
       </h2>
 
-      {#if !categoryId}
-        <div class="field"><span class="label">Habitude</span>
-          <Select label="Habitude" bind:value={catId}
-            options={app.categories.filter((c) => !c.isSystem).map((c) => ({ value: c.id, label: c.name, color: c.color ?? undefined }))} />
-        </div>
-      {/if}
+      <div class="field"><span class="label">Habitude</span>
+        <HabitPicker label="Habitude" none="" habitId={catId || null} subId={subId}
+          onchange={(h, s) => { if (h) catId = h; subId = s; }} />
+      </div>
 
-      {#if subs.length}
-        <div class="field"><span class="label">Quoi</span>
-          <div class="sugg">
-            <button type="button" class:on={subId === null} onclick={() => (subId = null)}>{category?.name}</button>
-            {#each subs as s (s.id)}
-              <button type="button" class:on={subId === s.id} onclick={() => (subId = s.id)}>{s.name}</button>
-            {/each}
-          </div>
-        </div>
-      {/if}
 
       <div class="seg" role="radiogroup" aria-label="Quand">
         <button type="button" role="radio" aria-checked={day === "today"} class:on={day === "today"} onclick={() => (day = "today")}>Aujourd'hui</button>

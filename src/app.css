@@ -358,6 +358,7 @@ input, textarea { transition: border-color var(--dur-fast) var(--ease), box-shad
   display: inline-block; padding: 0 5px; line-height: 16px; border-radius: 5px;
   border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); border-bottom-width: 2px;
   font: 500 var(--fs-2xs) var(--mono); color: var(--text-2); background: color-mix(in srgb, var(--text) 5%, transparent);
+  white-space: nowrap;
 }
 
 /* Empty state: icon, bold line, hint, optional action. */
