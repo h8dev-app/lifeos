@@ -8,8 +8,8 @@
  */
 import { BaseDirectory, exists, mkdir, readDir, readTextFile, rename, writeTextFile } from "@tauri-apps/plugin-fs";
 import {
-  buildFtsQuery, contentHash, excerptFromContent, fileNameFor, isReviewFile, notePath,
-  REVIEW_FOLDER, sanitizeFolderName, splitNotePath, titleFromContent,
+  buildFtsQuery, conflictTitle, contentHash, excerptFromContent, fileNameFor, isReviewFile, notePath,
+  REVIEW_FOLDER, sanitizeFolderName, saveDecision, splitNotePath, titleFromContent,
 } from "../notes/markdown";
 import { getDb, newId, nowIso } from "./client";
 
@@ -106,13 +106,13 @@ export async function readNote(path: string): Promise<string> {
   return readTextFile(path, opts);
 }
 
-export async function createNote(title: string, folder = ""): Promise<NoteMeta> {
+export async function createNote(title: string, folder = "", body?: string): Promise<NoteMeta> {
   folder = sanitizeFolderName(folder);
   await ensureDir(folder);
   const db = await getDb();
   // Never overwrite an existing file, even one not indexed yet.
   const path = notePath(folder, fileNameFor(title, await takenNames(folder)));
-  const content = `# ${title}\n\n`;
+  const content = body ?? `# ${title}\n\n`;
   await writeTextFile(path, content, opts);
 
   const id = newId();
@@ -140,6 +140,43 @@ export async function saveNote(note: NoteMeta, content: string): Promise<NoteMet
   return { ...note, title, excerpt: excerptFromContent(content), updatedAt: now };
 }
 
+export interface SafeSave {
+  note: NoteMeta;
+  /** What the file now holds: the new base for the next save. */
+  base: string;
+  /** Set on conflict: the note that keeps our text (the file kept the other side). */
+  conflictCopy?: NoteMeta;
+}
+
+/**
+ * Save without ever losing a side: if the file changed since `base` (another
+ * window, a screen widget, an outside editor), our text goes to a copy
+ * "Titre (conflit 17h32)" in the same category and the file stays as it is.
+ */
+export async function saveNoteSafe(note: NoteMeta, content: string, base: string | null): Promise<SafeSave> {
+  const onDisk = (await exists(note.path, opts)) ? await readTextFile(note.path, opts) : null;
+  const decision = saveDecision(base, onDisk, content);
+  if (decision === "noop") return { note, base: content };
+  if (decision === "write") return { note: await saveNote(note, content), base: content };
+  const title = conflictTitle(titleFromContent(content), new Date());
+  const copy = await createNote(title, note.folder, content.replace(/^# .*$/m, `# ${title}`));
+  return { note, base: onDisk ?? "", conflictCopy: copy };
+}
+
+/** One note's index row (no list scan). */
+export async function getNoteMeta(id: string): Promise<NoteMeta | null> {
+  const db = await getDb();
+  const rows = await db.select<NoteRow[]>(`${SELECT} WHERE n.id = $1 AND n.deleted_at IS NULL`, [id]);
+  return rows[0] ? toMeta(rows[0]) : null;
+}
+
+/** Move a file to `notes/.trash/` (kept, never erased). */
+async function trashFile(path: string): Promise<void> {
+  if (!(await exists(TRASH, opts))) await mkdir(TRASH, { ...opts, recursive: true });
+  const { folder, file } = splitNotePath(path);
+  await rename(path, `${TRASH}/${Date.now()}-${folder ? `${folder}-` : ""}${file}`, renameOpts);
+}
+
 /** Move a note to another category (file moved, same id). */
 export async function moveNote(note: NoteMeta, folder: string): Promise<NoteMeta> {
   folder = sanitizeFolderName(folder);
@@ -157,10 +194,7 @@ export async function moveNote(note: NoteMeta, folder: string): Promise<NoteMeta
 
 /** Soft delete: the file moves to `notes/.trash/`, nothing is erased. */
 export async function deleteNote(note: NoteMeta): Promise<void> {
-  if (!(await exists(TRASH, opts))) await mkdir(TRASH, { ...opts, recursive: true });
-  const { folder, file } = splitNotePath(note.path);
-  const target = `${TRASH}/${Date.now()}-${folder ? `${folder}-` : ""}${file}`;
-  await rename(note.path, target, renameOpts);
+  await trashFile(note.path);
   const db = await getDb();
   const now = nowIso();
   await db.execute("UPDATE notes SET deleted_at = $1, updated_at = $1 WHERE id = $2", [now, note.id]);
@@ -245,7 +279,8 @@ export async function syncNotes(): Promise<void> {
 
 /**
  * Write a note with a fixed file name in a category (weekly reviews): created
- * the first time, overwritten next times.
+ * the first time; next times the previous file (maybe ticked by hand) goes
+ * to the notes trash first.
  */
 export async function upsertNoteFile(fileName: string, content: string, folder = REVIEW_FOLDER): Promise<NoteMeta> {
   await ensureDir(folder);
@@ -254,6 +289,7 @@ export async function upsertNoteFile(fileName: string, content: string, folder =
   const rows = await db.select<NoteRow[]>("SELECT * FROM notes WHERE path = $1", [path]);
   const title = titleFromContent(content);
   const now = nowIso();
+  if (await exists(path, opts)) await trashFile(path);
   await writeTextFile(path, content, opts);
   const id = rows[0]?.id ?? newId();
   await db.execute(

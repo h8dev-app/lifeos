@@ -12,7 +12,7 @@
   import { app, guard, reloadEntries, reloadTasks, say } from "../lib/app.svelte";
   import { deleteEntry, listRecentEntries, type RecentEntry } from "../lib/db/entries";
   import { addTask, ensureTaskCategory, listProjectTasks, type Task } from "../lib/db/tasks";
-  import { listNotes, readNoteBody, saveNote, type NoteMeta } from "../lib/db/notes";
+  import { getNoteMeta, listNotes, readNote, saveNoteSafe, type NoteMeta } from "../lib/db/notes";
   import { parseTaskArgs } from "../lib/parsing/task";
   import { findProject } from "../lib/projects/projects";
   import { formatDate, formatTime } from "../lib/clock";
@@ -83,6 +83,8 @@
   let pinned = $state<{ title: string; body: string; html: string } | null | undefined>(undefined);
   let editingNote = $state(false);
   let noteText = $state("");
+  /** The pinned note's file text when read (base of the next save). */
+  let noteBase: string | null = null;
   $effect(() => {
     void app.agendaVersion; // bumped by the screen widgets' refresh
     if (block.type === "notes") {
@@ -91,8 +93,13 @@
     } else if (block.type === "note") {
       const id = str("note");
       if (!id) { pinned = null; return; }
-      guard(() => readNoteBody(id)).then((n) => {
+      // The file itself (not the search index): the same text the editor saves.
+      guard(async () => {
+        const meta = await getNoteMeta(id);
+        return meta ? { title: meta.title, body: await readNote(meta.path) } : null;
+      }).then((n) => {
         if (editingNote) return; // do not replace what is being typed
+        noteBase = n?.body ?? null;
         pinned = n ? { title: n.title, body: n.body, html: DOMPurify.sanitize(marked.parse(n.body, { async: false })) } : null;
       });
     }
@@ -112,10 +119,14 @@
   async function saveNoteText(text: string) {
     const id = str("note");
     await guard(async () => {
-      const meta = (await listNotes()).find((n) => n.id === id);
+      const meta = await getNoteMeta(id);
       if (!meta) throw new Error("Note introuvable.");
-      await saveNote(meta, text);
-      pinned = { title: meta.title, body: text, html: DOMPurify.sanitize(marked.parse(text, { async: false })) };
+      const r = await saveNoteSafe(meta, text, noteBase);
+      noteBase = r.base;
+      // Changed elsewhere meanwhile: ours went to a copy, show the file's text.
+      const shown = r.conflictCopy ? r.base : text;
+      if (r.conflictCopy) { noteText = shown; say(`Note changée ailleurs : ta version est dans « ${r.conflictCopy.title} ».`, "info"); }
+      pinned = { title: meta.title, body: shown, html: DOMPurify.sanitize(marked.parse(shown, { async: false })) };
     });
   }
   async function stopEditNote() {

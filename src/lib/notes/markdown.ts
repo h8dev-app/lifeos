@@ -102,3 +102,20 @@ export function parseNoteArgs(args: string): { title: string; folder: string } {
   }
   return { title: words.join(" "), folder };
 }
+
+/**
+ * Saving a note edited from `base` (the text it had when loaded or last
+ * saved here): write it, nothing to do, or conflict when the file changed
+ * meanwhile (other window, widget, outside editor). No base or no file: write.
+ */
+export function saveDecision(base: string | null, onDisk: string | null, next: string): "write" | "noop" | "conflict" {
+  if (onDisk === null || base === null) return "write";
+  if (onDisk === next) return "noop";
+  return onDisk === base ? "write" : "conflict";
+}
+
+/** Title of the copy that keeps our side of a conflict: "Idées (conflit 17h32)". */
+export function conflictTitle(title: string, now: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${title} (conflit ${two(now.getHours())}h${two(now.getMinutes())})`;
+}

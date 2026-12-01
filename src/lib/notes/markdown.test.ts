@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildFtsQuery, contentHash, fileNameFor, titleFromContent } from "./markdown";
+import {
+  buildFtsQuery, conflictTitle, contentHash, fileNameFor, saveDecision, titleFromContent,
+} from "./markdown";
 
 describe("titleFromContent", () => {
   it("uses the first heading", () => expect(titleFromContent("intro\n# Réunion BTS\ntexte")).toBe("Réunion BTS"));
@@ -59,5 +61,14 @@ describe("note categories", () => {
     expect(excerptFromContent(md)).toBe("Premier point et lien. tâche élément citation");
     expect(excerptFromContent("# Seul titre\n")).toBe("");
     expect(excerptFromContent("a ".repeat(200), 20)).toHaveLength(20);
+  });
+
+  it("saving: write, nothing, or conflict when the file changed meanwhile", () => {
+    expect(saveDecision("a", "a", "b")).toBe("write");
+    expect(saveDecision("a", "b", "b")).toBe("noop");
+    expect(saveDecision("a", "c", "b")).toBe("conflict");
+    expect(saveDecision(null, "c", "b")).toBe("write");
+    expect(saveDecision("a", null, "b")).toBe("write");
+    expect(conflictTitle("Idées", new Date(2026, 11, 1, 9, 5))).toBe("Idées (conflit 09h05)");
   });
 });

@@ -18,12 +18,26 @@ export function onBeforeHide(fn: () => Promise<void> | void): () => void {
   return () => beforeHide.delete(fn);
 }
 
+/** Run the pending work (save the open note…). */
+const flushPending = () => Promise.allSettled([...beforeHide].map((fn) => fn()));
+
+/**
+ * Hidden another way than Escape (GNOME shortcut, tray icon) or quitting from
+ * the tray: save what is pending all the same.
+ */
+export function setupFlushOnHide(): Promise<UnlistenFn[]> {
+  return Promise.all([
+    listen("overlay://hidden", () => { void flushPending(); }),
+    listen("app://quit", () => { void flushPending(); }),
+  ]);
+}
+
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const root = () => document.getElementById("app");
 
 /** Escape key: flush pending work, fade out, then hide. */
 export async function closeOverlay(): Promise<void> {
-  await Promise.allSettled([...beforeHide].map((fn) => fn()));
+  await flushPending();
   const el = root();
   if (el && !reducedMotion()) {
     await el.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(0.985)" }],

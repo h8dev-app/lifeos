@@ -5,8 +5,8 @@
   import { onDestroy, onMount } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { guard, say } from "../lib/app.svelte";
-  import { readNote, saveNote, type NoteMeta } from "../lib/db/notes";
-  import { onBeforeHide } from "../lib/overlay";
+  import { readNote, saveNoteSafe, type NoteMeta } from "../lib/db/notes";
+  import { onBeforeHide, onOverlayShown } from "../lib/overlay";
   import { formatWhen } from "../lib/clock";
   import Select from "./Select.svelte";
 
@@ -27,6 +27,8 @@
   } = $props();
 
   let content = $state("");
+  /** What the file held when loaded or last saved here (to detect changes made elsewhere). */
+  let base: string | null = null;
   let loaded = $state(false);
   let dirty = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,7 +38,9 @@
   let area: HTMLTextAreaElement | undefined = $state();
 
   onMount(async () => {
-    content = (await guard(() => readNote(note.path))) ?? "";
+    const text = await guard(() => readNote(note.path));
+    content = text ?? "";
+    base = text ?? null;
     loaded = true;
     queueMicrotask(() => {
       area?.focus();
@@ -50,11 +54,24 @@
     if (!dirty || !loaded) return;
     dirty = false;
     saving = true;
-    const saved = await guard(() => saveNote(note, content));
+    const r = await guard(() => saveNoteSafe(note, content, base));
     saving = false;
-    if (saved) onsaved(saved);
-    else say("Note non enregistrée.", "error");
+    if (!r) { say("Note non enregistrée.", "error"); return; }
+    base = r.base;
+    if (r.conflictCopy) {
+      // The file changed elsewhere: ours is in a copy, show the file's version.
+      content = r.base;
+      say(`Cette note a changé ailleurs : ta version est gardée dans « ${r.conflictCopy.title} ».`, "info");
+    }
+    onsaved(r.note);
   }
+
+  // Back from hidden: the note may have been edited in a screen widget or outside.
+  const offShown = onOverlayShown(async () => {
+    if (dirty || !loaded) return;
+    const text = await readNote(note.path).catch(() => null);
+    if (text !== null && text !== base && !dirty) { content = text; base = text; }
+  });
 
   function oninput() {
     dirty = true;
@@ -102,7 +119,7 @@
   }
 
   const unregister = onBeforeHide(flush);
-  onDestroy(() => { unregister(); flush(); });
+  onDestroy(() => { unregister(); offShown.then((f) => f()); flush(); });
 
   const html = $derived(preview ? DOMPurify.sanitize(marked.parse(content, { async: false })) : "");
 </script>

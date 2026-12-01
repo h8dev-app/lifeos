@@ -190,7 +190,15 @@ fn setup_tray(app: &App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "toggle" => overlay::toggle(app),
-            "quit" => app.exit(0),
+            "quit" => {
+                // Let the page save the open note first (at most 0.8 s).
+                let _ = app.emit("app://quit", ());
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(800));
+                    handle.exit(0);
+                });
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

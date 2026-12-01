@@ -32,13 +32,14 @@
   import { findProject, type Project } from "./lib/projects/projects";
   import { templateModules } from "./lib/projects/modules";
   import { listen } from "@tauri-apps/api/event";
-  import { closeOverlay, consumeEscape, onOverlayShown, setupOverlayAnimation } from "./lib/overlay";
+  import { closeOverlay, consumeEscape, onOverlayShown, setupFlushOnHide, setupOverlayAnimation } from "./lib/overlay";
   import { trackGlassPointer } from "./lib/ui/glass";
   import { createCategory } from "./lib/db/categories";
   import { addEntry } from "./lib/db/entries";
   import { addTask, ensureTaskCategory } from "./lib/db/tasks";
   import { priorityOf } from "./lib/tasks/board";
-  import { createFolder, createNote } from "./lib/db/notes";
+  import { createFolder, createNote, noteFileExists } from "./lib/db/notes";
+  import { reviewFileName } from "./lib/review/week";
   import { parseNoteArgs } from "./lib/notes/markdown";
   import { parseCatArgs, parseInput } from "./lib/parsing/slash";
   import { parseTaskArgs } from "./lib/parsing/task";
@@ -263,7 +264,8 @@
     reviewBusy = true;
     say(`Bilan de la semaine ${week.number} en cours de rédaction…`);
     try {
-      openReview(await generateReview(week), `Bilan semaine ${week.number} enregistré dans Notes.`);
+      const existed = await noteFileExists(reviewFileName(week));
+      openReview(await generateReview(week), `Bilan semaine ${week.number} enregistré dans Notes${existed ? " (l'ancienne version est dans la corbeille des notes)" : ""}.`);
       return true;
     } finally {
       reviewBusy = false;
@@ -276,7 +278,9 @@
     reviewBusy = true;
     try {
       const r = await autoReviewIfDue();
-      if (r) say(r.ai ? `Ton bilan de la semaine dernière est prêt (Notes, Ctrl+5).` : `Bilan de la semaine dernière créé sans texte IA (${r.reason}).`, r.ai ? "ok" : "info");
+      const key = parseTabs(app.settings.tabs).indexOf("notes") + 1;
+      const where = key > 0 && key < 10 ? `Notes, Ctrl+${key}` : "Notes";
+      if (r) say(r.ai ? `Ton bilan de la semaine dernière est prêt (${where}).` : `Bilan de la semaine dernière créé sans texte IA (${r.reason}).`, r.ai ? "ok" : "info");
     } catch (e) {
       console.error("auto review", e);
     } finally {
@@ -371,6 +375,7 @@
       else if (app.view !== "notes") bar.focus();
     });
     const animations = setupOverlayAnimation();
+    const flushers = setupFlushOnHide();
     loadBlocks().catch((e) => console.error("home blocks", e));
     listFinCategories().then((c) => { app.financeCategories = c.map((x) => x.name); }).catch(() => {});
     restoreScreenWidgets().catch((e) => console.error("widgets", e));
@@ -379,6 +384,7 @@
     const stopGlass = trackGlassPointer();
     return () => {
       animations.then((fs) => fs.forEach((f) => f()));
+      flushers.then((fs) => fs.forEach((f) => f()));
       unView.then((f) => f());
       stopGlass();
       unlisten.then((f) => f());
