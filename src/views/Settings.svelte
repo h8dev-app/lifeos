@@ -2,10 +2,13 @@
   import Icon from "../components/Icon.svelte";
   import Scene from "../components/scenes/Scene.svelte";
   import { notify } from "../lib/notify";
+  import CategoryIcon from "../components/CategoryIcon.svelte";
+  import { countEntriesByCategory, deleteCategory, restoreCategory } from "../lib/db/categories";
+  import type { Category } from "../lib/types";
   import { backupNow, latestBackup, openBackups } from "../lib/backup";
   import type { IconName } from "../lib/ui/iconNames";
   import { onMount } from "svelte";
-  import { app, guard, reloadSettings, runGithubSync, say, toggleScreenWidget } from "../lib/app.svelte";
+  import { app, guard, reloadEntries, reloadSettings, runGithubSync, say, toggleScreenWidget } from "../lib/app.svelte";
   import { blockTitle } from "../lib/dashboard/layout";
   import { ALL_TABS, LOCKED_TABS, moveTab, parseTabs, serializeTabs, toggleTab } from "../lib/ui/tabs";
   import { isValidGithubUser } from "../lib/activity/github";
@@ -103,6 +106,21 @@
     }
   }
 
+  // Habits: entries per category, and removal (with "Annuler").
+  let entryCounts = $state<Map<string, number>>(new Map());
+  let confirmHabit = $state<string | null>(null);
+  $effect(() => { void app.recent; void app.categories; countEntriesByCategory().then((m) => (entryCounts = m)).catch(() => {}); });
+  async function removeHabit(c: Category) {
+    confirmHabit = null;
+    const d = await guard(async () => { const r = await deleteCategory(c); await reloadEntries(); return r; });
+    if (d) {
+      say(`/${c.slug} supprimée.`, "ok", {
+        label: "Annuler",
+        run: async () => { await guard(async () => { await restoreCategory(d); await reloadEntries(); }); },
+      });
+    }
+  }
+
   let testCount = 0;
   /** A sample reminder in the chosen style (twice in a row shows the queue). */
   function testNotify() {
@@ -154,6 +172,7 @@
     { id: "set-apparence", label: "Apparence", icon: "moon" },
     { id: "set-onglets", label: "Onglets", icon: "list" },
     { id: "set-widgets", label: "Widgets d'écran", icon: "picture-in-picture-2" },
+    { id: "set-habitudes", label: "Habitudes", icon: "flame" },
     { id: "set-notifs", label: "Notifications", icon: "bell" },
     { id: "set-demarrage", label: "Démarrage", icon: "flag" },
     { id: "set-sauvegardes", label: "Sauvegardes", icon: "folder" },
@@ -343,6 +362,28 @@
       </label>
     {/each}
   </div>
+
+  <h2 id="set-habitudes">Habitudes</h2>
+  <p class="hint">Les catégories créées avec <code>/cat</code> : chacune est une commande (<code>/sport</code>…). Supprimer masque aussi ses saisies (récupérables avec « Annuler »).</p>
+  <ul class="habits">
+    {#each app.categories.filter((c) => !c.isSystem) as c (c.id)}
+      <li>
+        <CategoryIcon icon={c.icon} color={c.color} size={16} />
+        <span class="hname">{c.name}</span>
+        <code>/{c.slug}</code>
+        <span class="hcount">{entryCounts.get(c.id) ?? 0} saisie{(entryCounts.get(c.id) ?? 0) > 1 ? "s" : ""}</span>
+        {#if confirmHabit === c.id}
+          <span class="hconfirm">Supprimer ?</span>
+          <button class="ui-btn sm danger" onclick={() => removeHabit(c)}>Oui</button>
+          <button class="ui-btn sm ghost" onclick={() => (confirmHabit = null)}>Non</button>
+        {:else}
+          <button class="ui-btn sm ghost icon" aria-label="Supprimer {c.name}" title="Supprimer" onclick={() => (confirmHabit = c.id)}><Icon name="trash-2" size={14} /></button>
+        {/if}
+      </li>
+    {:else}
+      <li class="hnone">Aucune habitude. Crée-en une avec <code>/cat lecture</code>.</li>
+    {/each}
+  </ul>
 
   <h2 id="set-notifs">Notifications</h2>
   <p class="hint">Rappels de l'agenda (rendez-vous, pense-bêtes), même quand LifeOS est caché.</p>
@@ -588,4 +629,11 @@
   .link { background: none; border: none; color: var(--accent); padding: 0 6px; }
   .hint { color: var(--text-muted); font-size: 13px; }
   code { font-family: var(--mono); color: var(--text); }
+  .habits { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .habits li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 8px; border-radius: var(--r-sm); background: var(--surface); }
+  .hname { font-weight: 500; }
+  .habits code { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-2); }
+  .hcount { margin-left: auto; font-size: var(--fs-xs); color: var(--text-muted); }
+  .hconfirm { font-size: var(--fs-xs); color: var(--error); }
+  .hnone { color: var(--text-muted); font-size: var(--fs-sm); }
 </style>
