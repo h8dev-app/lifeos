@@ -6,7 +6,7 @@ const at = (h: number, m = 0) => new Date(2026, 11, 1, h, m).toISOString();
 const ev = (id: string, day: string, start: number | null, end: number | null, allDay = false): AgendaEvent => ({
   id, title: id, kind: start === null ? "memo" : "event", day, allDay,
   startAt: start === null ? null : day === "2026-12-01" ? at(start) : new Date(2026, 11, 2, start).toISOString(),
-  endAt: end === null ? null : at(end), location: null, description: null, remindMinutes: null, remindedAt: null, noteId: null, projectId: null,
+  endAt: end === null ? null : at(end), location: null, description: null, remindMinutes: null, remindedAt: null, noteId: null, projectId: null, habitId: null, habitSubId: null,
 });
 const now = new Date(2026, 11, 1, 16, 57);
 

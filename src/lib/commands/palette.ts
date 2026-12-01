@@ -12,7 +12,8 @@ export type PaletteAction =
   | { kind: "project"; id: string }
   | { kind: "note"; id: string }
   | { kind: "agenda"; day: string }
-  | { kind: "ai"; text: string };
+  | { kind: "ai"; text: string }
+  | { kind: "habits" };
 
 export interface PaletteItem {
   id: string;
@@ -54,10 +55,12 @@ export function paletteItems(query: string, data: PaletteData): PaletteItem[] {
     id: `v-${v.view}`, group: "Aller à", icon: v.icon, label: v.label, hint: i < 9 ? `Ctrl ${i + 1}` : undefined,
     action: { kind: "view", view: v.view } as PaletteAction,
   }));
-  if (!q) return [...views, ...CREATE];
+  const habitsItem: PaletteItem = { id: "v-habits", group: "Aller à", icon: "flame", label: "Mes habitudes", action: { kind: "habits" } };
+  if (!q) return [...views, habitsItem, ...CREATE];
 
   const out: PaletteItem[] = [];
   out.push(...views.filter((v) => matches(v.label, q)));
+  if (matches("Mes habitudes", q)) out.push(habitsItem);
   out.push(...data.tasks
     .filter((t) => matches(t.title, q))
     .sort((a, b) => Number(a.done) - Number(b.done))

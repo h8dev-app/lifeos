@@ -5,6 +5,7 @@
   import type { Category } from "../lib/types";
   import { formatEntryData } from "../lib/format";
   import { formatWhen } from "../lib/clock";
+  import { app } from "../lib/app.svelte";
 
   let {
     entries,
@@ -14,6 +15,7 @@
   }: { entries: RecentEntry[]; categories: Category[]; ondelete: (id: string) => void; bare?: boolean } = $props();
 
   const byId = $derived(new Map(categories.map((c) => [c.id, c])));
+  const subName = (id: string) => app.habitSubs.find((s) => s.id === id)?.name;
 </script>
 
 <section>
@@ -26,7 +28,7 @@
         {@const cat = byId.get(e.categoryId)}
         <li>
           <CategoryIcon icon={cat?.icon} color={cat?.color} />
-          <span class="name">{cat?.name ?? "?"}</span>
+          <span class="name">{cat?.name ?? "?"}{#if e.subId && subName(e.subId)} › {subName(e.subId)}{/if}</span>
           <span class="data">{cat ? formatEntryData(cat, e.data) : ""}</span>
           <span class="when">{formatWhen(e.occurredAt)}</span>
           <button title="Retirer du journal" aria-label="Retirer {cat?.name ?? ''} du {formatWhen(e.occurredAt)}" onclick={() => ondelete(e.id)}><Icon name="trash-2" size={14} /></button>
@@ -42,7 +44,7 @@
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   li {
     display: grid;
-    grid-template-columns: 18px 110px 1fr auto 24px;
+    grid-template-columns: 18px minmax(110px, auto) 1fr auto 24px;
     align-items: center;
     gap: 10px;
     padding: 8px 12px;

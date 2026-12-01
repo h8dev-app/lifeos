@@ -159,12 +159,14 @@ const FIELD_HINT: Record<FieldDef["type"], string> = {
 };
 
 /** `/sport [activité] [distance] [durée]` from the category fields. */
-export function categoryCommand(c: Category): CommandDef {
+export function categoryCommand(c: Category, subs: { name: string }[] = []): CommandDef {
   const fields = c.schema.fields;
-  const params: ParamDef[] = fields.map((f) => ({
+  const params: ParamDef[] = [];
+  if (subs.length) params.push({ token: `[${subs.map((s) => s.name.toLowerCase()).join(" | ")}]`, desc: "sous-habitude (sinon l'habitude elle-même)" });
+  params.push(...fields.map((f) => ({
     token: `[${f.label.toLowerCase()}]`,
     desc: f.type === "number" && f.unit ? `ex. 30${f.unit}` : f.type === "text" ? (f.take === "word" ? "un mot" : "texte") : `ex. ${FIELD_HINT[f.type]}`,
-  }));
+  })));
   if (!fields.some((f) => f.key === "note")) params.push({ token: "[note]", desc: "le reste du texte" });
   const sample = fields
     .map((f) => (f.type === "text" ? "…" : f.type === "number" && f.unit ? `3${f.unit}` : FIELD_HINT[f.type].split(",")[0]))
@@ -174,10 +176,11 @@ export function categoryCommand(c: Category): CommandDef {
     group: "Saisir",
     icon: categoryIcon(c.icon),
     color: c.color,
-    summary: `Saisie ${c.name.toLowerCase()} (habitude)`,
+    summary: `${c.name} +1 (habitude)`,
     syntax: `/${c.slug} ${params.map((p) => p.token).join(" ")}`,
     params,
-    examples: c.slug === "sport" ? ["/sport course 5km 28min"]
+    examples: subs.length ? [`/${c.slug} ${subs[0].name.toLowerCase()}`, `/${slugify(subs[0].name)}`]
+      : c.slug === "sport" ? ["/sport course 5km 28min"]
       : c.slug === "commande" ? ["/commande ubereats 18,50€"]
       : c.slug === "devoirs" ? ["/devoirs maths 45min exercices p.12"]
       : c.slug === "cuisine" ? ["/cuisine pâtes carbo"]
@@ -185,8 +188,25 @@ export function categoryCommand(c: Category): CommandDef {
   };
 }
 
-export function allCommands(categories: Category[]): CommandDef[] {
-  return [...categories.filter((c) => !c.isSystem).map(categoryCommand), ...BUILTIN_COMMANDS];
+export function allCommands(categories: Category[], subs: { id: string; habitId: string; name: string }[] = []): CommandDef[] {
+  const habits = categories.filter((c) => !c.isSystem);
+  const own = habits.map((c) => categoryCommand(c, subs.filter((s) => s.habitId === c.id)));
+  // Each sub-habit is a command too: /salle → Sport › Salle +1 (unless the name is taken).
+  const taken = new Set([...own, ...BUILTIN_COMMANDS].flatMap((c) => [c.name, ...(c.aliases ?? [])].map((n) => slugify(n))));
+  const subCmds: CommandDef[] = [];
+  for (const s of subs) {
+    const habit = habits.find((h) => h.id === s.habitId);
+    const name = slugify(s.name);
+    if (!habit || !name || taken.has(name)) continue;
+    taken.add(name);
+    subCmds.push({
+      name, group: "Saisir", icon: categoryIcon(habit.icon), color: habit.color,
+      summary: `${habit.name} › ${s.name} +1`, syntax: `/${name} [détails]`,
+      params: [{ token: "[détails]", desc: `comme /${habit.slug} (durée, distance…), optionnel` }],
+      examples: [`/${name}`], bare: true,
+    });
+  }
+  return [...own, ...subCmds, ...BUILTIN_COMMANDS];
 }
 
 const norm = (s: string) => slugify(s);

@@ -20,6 +20,9 @@ export interface AgendaEvent {
   remindedAt: string | null;
   noteId: string | null;
   projectId: string | null;
+  /** Habit it counts for once over: null = found from the title, "" = none. */
+  habitId: string | null;
+  habitSubId: string | null;
 }
 
 // ------------------------------------------------------------- times

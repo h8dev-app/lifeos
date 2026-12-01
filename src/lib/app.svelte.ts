@@ -19,6 +19,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { applyAppearance } from "./theme";
 import { getDb } from "./db/client";
+import { listGoals, listSubs } from "./db/habits";
+import type { HabitSub } from "./habits/habits";
 import { listMilestones, listProjects } from "./db/projects";
 import type { Milestone, Project } from "./projects/projects";
 
@@ -54,6 +56,11 @@ export const app = $state({
   financeVersion: 0,
   /** Finance categories (names), for #autocompletion of /depense, /revenu. */
   financeCategories: [] as string[],
+  /** Sub-habits (Sport › Salle…) and weekly goals, loaded with the habits. */
+  habitSubs: [] as HabitSub[],
+  habitGoals: new Map<string, number>(),
+  /** Open the habits panel (null = closed, "" = list, else that habit). */
+  habitPanel: null as string | null,
   /** Note categories (folders), for #autocompletion. */
   noteFolders: [] as string[],
   /** /help dialog: null = closed, "" = all commands, "tache" = that command. */
@@ -156,7 +163,11 @@ export function say(message: string, kind: ToastKind = "info", action: ToastActi
 }
 
 export async function reloadEntries() {
-  const [categories, recent, days] = await Promise.all([listCategories(), listRecentEntries(10), entryDaysByCategory()]);
+  const [categories, recent, days, subs, goals] = await Promise.all([
+    listCategories(), listRecentEntries(10), entryDaysByCategory(), listSubs(), listGoals(),
+  ]);
+  app.habitSubs = subs;
+  app.habitGoals = goals;
   app.categories = categories;
   app.recent = recent;
   app.streaks = computeStreaks(days, today());

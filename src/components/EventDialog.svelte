@@ -8,6 +8,7 @@
   } from "../lib/agenda/agenda";
   import type { EventInput } from "../lib/db/events";
   import { app } from "../lib/app.svelte";
+  import { matchTitle } from "../lib/habits/habits";
 
   // Create or edit an appointment / memo. `event` null = creation with `initial`.
   let {
@@ -37,6 +38,22 @@
   let description = $state(src?.description ?? "");
   let remind = $state(String(src ? src.remindMinutes : defaultReminder(init.kind)));
   let project = $state(src?.projectId ?? init.projectId ?? "");
+  // Habit it counts for once over. "auto" follows the title until chosen by hand.
+  const habitList = $derived(app.categories.filter((c) => !c.isSystem));
+  const habitOptions = $derived([
+    { value: "", label: "Aucune" },
+    ...habitList.flatMap((h) => [
+      { value: `${h.id}|`, label: h.name, color: h.color ?? undefined },
+      ...app.habitSubs.filter((s) => s.habitId === h.id).map((s) => ({ value: `${h.id}|${s.id}`, label: `${h.name} › ${s.name}`, color: h.color ?? undefined })),
+    ]),
+  ]);
+  // svelte-ignore state_referenced_locally
+  let habitPicked = $state<string | null>(src && src.habitId !== null ? (src.habitId ? `${src.habitId}|${src.habitSubId ?? ""}` : "") : null);
+  const habitAuto = $derived.by(() => {
+    const ref = matchTitle(title, habitList, app.habitSubs);
+    return ref ? `${ref.habitId}|${ref.subId ?? ""}` : "";
+  });
+  const habitValue = $derived(habitPicked ?? habitAuto);
   let confirmDelete = $state(false);
   let input: HTMLInputElement;
 
@@ -70,6 +87,9 @@
       remindMinutes: remind === "null" ? null : Number(remind),
       noteId: src?.noteId ?? null,
       projectId: project || null,
+      // Not chosen by hand: keep following the title (null); chosen "Aucune": "".
+      habitId: habitPicked === null ? (habitAuto ? habitAuto.split("|")[0] : null) : habitPicked ? habitPicked.split("|")[0] : "",
+      habitSubId: habitValue ? habitValue.split("|")[1] || null : null,
     });
   }
 
@@ -116,6 +136,13 @@
         <Select label="Rappel" bind:value={remind}
           options={REMINDER_CHOICES.map((c) => ({ value: String(c.value), label: c.label }))} />
       </div>
+
+      {#if habitList.length}
+        <div class="field"><span class="label">Compte pour l'habitude <small>(+1 une fois passé)</small></span>
+          <Select label="Habitude" value={habitValue} onchange={(v) => (habitPicked = v)} options={habitOptions} />
+          {#if habitPicked === null && habitAuto}<span class="hint">Trouvé d'après le titre.</span>{/if}
+        </div>
+      {/if}
 
       {#if app.projects.length}
         <div class="field"><span class="label">Projet</span>
@@ -189,4 +216,6 @@
   .ghost { background: none; border-color: transparent; color: var(--text-muted); }
   .ghost:hover { color: var(--error); }
   .danger { color: var(--error); border-color: var(--error); }
+  .label small { font-size: 11px; opacity: 0.85; }
+  .hint { margin-top: 4px; font-size: 12px; color: var(--text-muted); }
 </style>

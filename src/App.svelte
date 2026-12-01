@@ -35,7 +35,7 @@
   import { closeOverlay, consumeEscape, onOverlayShown, setupFlushOnHide, setupOverlayAnimation } from "./lib/overlay";
   import { trackGlassPointer } from "./lib/ui/glass";
   import { createCategory } from "./lib/db/categories";
-  import { addEntry } from "./lib/db/entries";
+  import { addEntry, deleteEntry } from "./lib/db/entries";
   import { addTask, ensureTaskCategory } from "./lib/db/tasks";
   import { priorityOf } from "./lib/tasks/board";
   import { createFolder, createNote, noteFileExists } from "./lib/db/notes";
@@ -43,9 +43,12 @@
   import { parseNoteArgs } from "./lib/notes/markdown";
   import { parseCatArgs, parseInput } from "./lib/parsing/slash";
   import { parseTaskArgs } from "./lib/parsing/task";
-  import { entryToast } from "./lib/format";
+  import { entryToast, formatEntryData } from "./lib/format";
   import { formatDay, parseDateWord, today } from "./lib/dates";
   import { parseTabs } from "./lib/ui/tabs";
+  import { matchTitle, resolveHabitCommand } from "./lib/habits/habits";
+  import { checkAgendaHabits } from "./lib/habits/checkins";
+  import HabitsPanel from "./components/HabitsPanel.svelte";
   import type { PaletteAction } from "./lib/commands/palette";
   import { backupNow } from "./lib/backup";
   import Scene from "./components/scenes/Scene.svelte";
@@ -59,7 +62,7 @@
   const scene = $derived(
     effectiveBackground(app.settings.backgroundMode, app.settings.theme) === "scene" ? sceneOf(app.settings.theme) : null,
   );
-  const commands = $derived(allCommands(app.categories));
+  const commands = $derived(allCommands(app.categories, app.habitSubs));
   const tokenData = $derived({
     taskCategories: app.taskCategories.map((c) => c.name),
     noteFolders: app.noteFolders,
@@ -68,14 +71,23 @@
   });
 
   async function handle(text: string): Promise<boolean> {
-    const r = parseInput(text, app.categories);
+    // Habit with a sub-habit: "/sport salle 1h" or "/salle 1h" (not a built-in command).
+    const first = parseInput(text, app.categories);
+    const hc = first.kind === "builtin" ? null : resolveHabitCommand(text, app.categories.filter((c) => !c.isSystem), app.habitSubs);
+    const hcCat = hc ? app.categories.find((c) => c.id === hc.habitId) : undefined;
+    const r = hc && hcCat ? parseInput(`/${hcCat.slug} ${hc.rest}`, app.categories) : first;
     const ok = await guard(async (): Promise<boolean> => {
       switch (r.kind) {
-        case "entry":
-          await addEntry(r.category.id, r.data);
-          say(entryToast(r.category, r.data), "ok");
+        case "entry": {
+          const sub = hc?.sub ?? null;
+          const id = await addEntry(r.category.id, r.data, "manual", undefined, sub?.id ?? null);
+          const details = formatEntryData(r.category, r.data);
+          say(`${r.category.name}${sub ? ` › ${sub.name}` : ""} +1${details ? ` (${details})` : ""}`, "ok", {
+            label: "Annuler", run: async () => { await deleteEntry(id); await reloadEntries(); },
+          });
           await reloadEntries();
           return true;
+        }
         case "builtin":
           switch (r.command) {
             case "cat": return handleCat(r.args);
@@ -229,6 +241,12 @@
     return true;
   }
 
+  /** "Salle 19h" → counts for Sport › Salle once over (shown and changeable in the item). */
+  function linkFromTitle(title: string): { habitId: string | null; habitSubId: string | null } {
+    const ref = matchTitle(title, app.categories.filter((c) => !c.isSystem), app.habitSubs);
+    return ref ? { habitId: ref.habitId, habitSubId: ref.subId } : { habitId: null, habitSubId: null };
+  }
+
   /** `/note` opens the Notes view; `/note <titre>` creates the note and opens it. */
   /** `/rdv Dentiste @demain 14h30 *Lieu` · `/memo payer le loyer @vendredi [9h]` */
   async function handleEvent(args: string, kind: EventKind): Promise<boolean> {
@@ -242,6 +260,7 @@
       endAt: p.end !== null ? atMinutes(p.day, p.end) : null,
       location: p.location, description: null, remindMinutes: defaultReminder(kind), noteId: null,
       projectId: project?.id ?? null,
+      ...linkFromTitle(p.title),
     });
     app.agendaVersion++;
     const when = `${formatDay(p.day)}${p.start !== null ? ` à ${formatMinutes(p.start)}` : ""}`;
@@ -342,6 +361,7 @@
     else if (a.kind === "project") { app.openProjectId = a.id; app.view = "projects"; }
     else if (a.kind === "note") { app.openNoteId = a.id; app.view = "notes"; }
     else if (a.kind === "agenda") { app.openAgendaDay = a.day; app.view = "agenda"; }
+    else if (a.kind === "habits") app.habitPanel = "";
   }
 
   function onKeyup(e: KeyboardEvent) {
@@ -385,6 +405,7 @@
     const dailyBackup = () => backupNow("daily").catch((e) => console.error("backup", e));
     const remindTick = () => {
       checkReminders(app.settings.notifyStyle).catch((e) => console.error("reminders", e));
+      checkAgendaHabits(app.settings.notifyStyle).catch((e) => console.error("habits", e));
       dailyBackup();
     };
     remindTick();
@@ -429,6 +450,9 @@
 
 <svelte:window onkeydown={onKeydown} onkeyup={onKeyup} onblur={() => (app.showKeys = false)} />
 
+{#if app.habitPanel !== null}
+  <HabitsPanel onclose={() => (app.habitPanel = null)} />
+{/if}
 {#if app.quickEntry !== undefined}
   <QuickEntry categoryId={app.quickEntry} onclose={() => (app.quickEntry = undefined)} />
 {/if}

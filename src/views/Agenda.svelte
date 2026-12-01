@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { eventHabit } from "../lib/habits/habits";
   import CategoryIcon from "../components/CategoryIcon.svelte";
   import Icon from "../components/Icon.svelte";
   import type { IconName } from "../lib/ui/iconNames";
@@ -203,6 +204,27 @@
     await load();
   }
 
+  /** Habit entries of a day, one chip per habit with its count. */
+  function habitGroups(d: string) {
+    const out: { cat: NonNullable<ReturnType<typeof catOf>>; n: number }[] = [];
+    for (const en of entriesOf(d)) {
+      const cat = catOf(en.categoryId);
+      if (!cat) continue;
+      const g = out.find((x) => x.cat.id === cat.id);
+      if (g) g.n++; else out.push({ cat, n: 1 });
+    }
+    return out;
+  }
+
+  /** "Sport › Salle" when the item counts for a habit once over. */
+  function habitOf(e: AgendaEvent): string | null {
+    const ref = eventHabit(e, app.categories.filter((c) => !c.isSystem), app.habitSubs);
+    if (!ref) return null;
+    const h = app.categories.find((c) => c.id === ref.habitId);
+    const s = app.habitSubs.find((x) => x.id === ref.subId);
+    return h ? `${h.name}${s ? ` › ${s.name}` : ""}` : null;
+  }
+
   const nowTop = $derived((now.getHours() * 60 + now.getMinutes()) / 60 * HOUR_PX);
 </script>
 
@@ -252,13 +274,11 @@
               {#each notesOf(d) as n (n.id)}
                 <button class="chip note" onclick={() => openNoteById(n.id)} title="Note modifiée ce jour"><Icon name="file-text" size={12} /> <span>{n.title ?? "Sans titre"}</span></button>
               {/each}
-              {#each entriesOf(d) as en (en.id)}
-                {@const cat = catOf(en.categoryId)}
-                {#if cat}
-                  <span class="chip entry" title={formatEntryData(cat, en.data)} style:border-color={cat.color ?? "var(--border)"}>
-                    <CategoryIcon icon={cat.icon} color={cat.color} size={12} /> <span>{cat.name}</span>
-                  </span>
-                {/if}
+              {#each habitGroups(d) as g (g.cat.id)}
+                <button class="chip entry" title="{g.cat.name} : {g.n} fois ce jour-là (détails)" style:border-color={g.cat.color ?? "var(--border)"}
+                  onclick={() => (app.habitPanel = g.cat.id)}>
+                  <CategoryIcon icon={g.cat.icon} color={g.cat.color} size={12} /> <span>{g.cat.name}{g.n > 1 ? ` ×${g.n}` : ""}</span>
+                </button>
               {/each}
             </div>
           </div>
@@ -289,6 +309,7 @@
                   onclick={(e) => { e.stopPropagation(); dialog = { event: p.item, initial: { kind: p.item.kind, day: p.item.day, start: null, end: null } }; }}>
                   <span class="time">{formatMinutes(p.start)}{p.item.endAt ? `–${formatMinutes(p.end)}` : ""}</span>
                   <span class="etitle">{#if p.item.kind === "memo"}<Icon name="pin" size={11} />{/if} {p.item.title}{#if p.item.noteId} <Icon name="file-text" size={11} />{/if}</span>
+                  {#if habitOf(p.item)}<span class="ehab" title="Compte pour cette habitude une fois passé"><Icon name="flame" size={10} /> {habitOf(p.item)}</span>{/if}
                   {#if p.item.location}<span class="loc">{p.item.location}</span>{/if}
                 </button>
               {/each}
@@ -402,4 +423,5 @@
   .cell.today .num { background: var(--accent); color: var(--on-accent); }
   .mitem { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
   .more { font-size: 11px; color: var(--text-muted); }
+  .ehab { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-2xs); color: var(--text-2); }
 </style>

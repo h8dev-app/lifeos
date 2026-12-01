@@ -74,7 +74,8 @@ describe("layoutDay", () => {
 
 const ev = (o: Partial<AgendaEvent>): AgendaEvent => ({
   id: "x", title: "x", kind: "event", day: "2026-11-26", allDay: false, startAt: atMinutes("2026-11-26", 600),
-  endAt: null, location: null, description: null, remindMinutes: 15, remindedAt: null, noteId: null, projectId: null, ...o,
+  endAt: null, location: null, description: null, remindMinutes: 15, remindedAt: null, noteId: null, projectId: null,
+  habitId: null, habitSubId: null, ...o,
 });
 
 describe("reminders", () => {

@@ -5,32 +5,46 @@ import { toLocalDate } from "../dates";
 export interface RecentEntry {
   id: string;
   categoryId: string;
+  /** Sub-habit (Sport › Salle), null = the habit itself. */
+  subId: string | null;
   occurredAt: string;
   data: EntryData;
   source: EntrySource;
+  /** "event:<id>" when it comes from an agenda item. */
+  externalId: string | null;
 }
 
 interface EntryRow {
   id: string;
   category_id: string;
+  sub_id: string | null;
   occurred_at: string;
   data: string;
   source: EntrySource;
+  external_id: string | null;
 }
+
+const COLS = "id, category_id, sub_id, occurred_at, data, source, external_id";
+const toEntry = (r: EntryRow): RecentEntry => ({
+  id: r.id, categoryId: r.category_id, subId: r.sub_id, occurredAt: r.occurred_at,
+  data: JSON.parse(r.data) as EntryData, source: r.source, externalId: r.external_id,
+});
 
 export async function addEntry(
   categoryId: string,
   data: EntryData,
   source: EntrySource = "manual",
   occurredAt: string = nowIso(),
+  subId: string | null = null,
+  externalId: string | null = null,
 ): Promise<string> {
   const db = await getDb();
   const id = newId();
   const now = nowIso();
   await db.execute(
-    `INSERT INTO entries (id, category_id, occurred_at, data, source, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $6)`,
-    [id, categoryId, occurredAt, JSON.stringify(data), source, now],
+    `INSERT INTO entries (id, category_id, sub_id, occurred_at, data, source, external_id, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)`,
+    [id, categoryId, subId, occurredAt, JSON.stringify(data), source, externalId, now],
   );
   return id;
 }
@@ -38,17 +52,11 @@ export async function addEntry(
 export async function listRecentEntries(limit = 10): Promise<RecentEntry[]> {
   const db = await getDb();
   const rows = await db.select<EntryRow[]>(
-    `SELECT id, category_id, occurred_at, data, source FROM entries
+    `SELECT ${COLS} FROM entries
      WHERE deleted_at IS NULL ORDER BY occurred_at DESC LIMIT $1`,
     [limit],
   );
-  return rows.map((r) => ({
-    id: r.id,
-    categoryId: r.category_id,
-    occurredAt: r.occurred_at,
-    data: JSON.parse(r.data) as EntryData,
-    source: r.source,
-  }));
+  return rows.map(toEntry);
 }
 
 /** Soft delete: the row stays, for the future sync. */
@@ -68,13 +76,11 @@ export async function restoreEntry(id: string): Promise<void> {
 export async function listEntriesBetween(fromIso: string, toIso: string): Promise<RecentEntry[]> {
   const db = await getDb();
   const rows = await db.select<EntryRow[]>(
-    `SELECT id, category_id, occurred_at, data, source FROM entries
+    `SELECT ${COLS} FROM entries
      WHERE deleted_at IS NULL AND occurred_at >= $1 AND occurred_at < $2 ORDER BY occurred_at`,
     [fromIso, toIso],
   );
-  return rows.map((r) => ({
-    id: r.id, categoryId: r.category_id, occurredAt: r.occurred_at, data: JSON.parse(r.data) as EntryData, source: r.source,
-  }));
+  return rows.map(toEntry);
 }
 
 /** Insert entries coming from an external source; already known `external_id`s are skipped. Returns how many were added. */

@@ -20,7 +20,7 @@ describe("palette", () => {
   });
   it("empty query: go to and create", () => {
     const items = paletteItems("", data);
-    expect(items.map((i) => i.group)).toEqual(["Aller à", "Aller à", "Créer", "Créer", "Créer", "Créer", "Créer"]);
+    expect(items.map((i) => i.group)).toEqual(["Aller à", "Aller à", "Aller à", "Créer", "Créer", "Créer", "Créer", "Créer"]);
     expect(items[1].hint).toBe("Ctrl 2");
   });
   it("query: results by kind, open tasks first, then create and AI", () => {

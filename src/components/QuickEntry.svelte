@@ -19,6 +19,10 @@
   let catId = $state(categoryId ?? app.categories.find((c) => !c.isSystem)?.id ?? "");
   const category = $derived<Category | undefined>(app.categories.find((c) => c.id === catId));
   let values = $state<Record<string, string>>({});
+  // Sub-habit (Sport › Salle…), chosen with the pills.
+  let subId = $state<string | null>(null);
+  const subs = $derived(app.habitSubs.filter((s) => s.habitId === catId));
+  $effect(() => { if (subId && !subs.some((s) => s.id === subId)) subId = null; });
   let day = $state<"today" | "yesterday">("today");
   let suggestions = $state<Record<string, string[]>>({});
   let first: HTMLElement | undefined = $state();
@@ -75,12 +79,13 @@
     const at = day === "today" ? new Date().toISOString() : new Date(`${addDays(today(), -1)}T12:00:00`).toISOString();
     const c = category;
     const ok = await guard(async () => {
-      await addEntry(c.id, data, "manual", at);
+      await addEntry(c.id, data, "manual", at, subId);
       await reloadEntries();
       return true;
     });
     if (ok) {
-      say(entryToast(c, data), "ok");
+      const sub = subs.find((s) => s.id === subId);
+      say(sub ? `${c.name} › ${sub.name} +1` : entryToast(c, data), "ok");
       onclose();
     }
   }
@@ -104,6 +109,17 @@
         <div class="field"><span class="label">Habitude</span>
           <Select label="Habitude" bind:value={catId}
             options={app.categories.filter((c) => !c.isSystem).map((c) => ({ value: c.id, label: c.name, color: c.color ?? undefined }))} />
+        </div>
+      {/if}
+
+      {#if subs.length}
+        <div class="field"><span class="label">Quoi</span>
+          <div class="sugg">
+            <button type="button" class:on={subId === null} onclick={() => (subId = null)}>{category?.name}</button>
+            {#each subs as s (s.id)}
+              <button type="button" class:on={subId === s.id} onclick={() => (subId = s.id)}>{s.name}</button>
+            {/each}
+          </div>
         </div>
       {/if}
 

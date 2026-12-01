@@ -16,6 +16,8 @@ interface EventRow {
   reminded_at: string | null;
   note_id: string | null;
   project_id: string | null;
+  habit_id: string | null;
+  habit_sub_id: string | null;
 }
 
 const toEvent = (r: EventRow): AgendaEvent => ({
@@ -32,6 +34,8 @@ const toEvent = (r: EventRow): AgendaEvent => ({
   remindedAt: r.reminded_at,
   noteId: r.note_id,
   projectId: r.project_id,
+  habitId: r.habit_id,
+  habitSubId: r.habit_sub_id,
 });
 
 export type EventInput = Omit<AgendaEvent, "id" | "remindedAt">;
@@ -53,10 +57,10 @@ export async function createEvent(e: EventInput): Promise<string> {
   const now = nowIso();
   await db.execute(
     `INSERT INTO events (id, title, kind, day, all_day, start_at, end_at, location, description,
-       remind_minutes, note_id, project_id, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)`,
+       remind_minutes, note_id, project_id, habit_id, habit_sub_id, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)`,
     [id, e.title, e.kind, e.day, e.allDay ? 1 : 0, e.startAt, e.endAt, e.location, e.description,
-     e.remindMinutes, e.noteId, e.projectId, now],
+     e.remindMinutes, e.noteId, e.projectId, e.habitId ?? null, e.habitId ? e.habitSubId ?? null : null, now],
   );
   return id;
 }
@@ -67,10 +71,10 @@ export async function updateEvent(id: string, e: EventInput): Promise<void> {
   await db.execute(
     `UPDATE events SET title = $1, kind = $2, day = $3, all_day = $4, start_at = $5, end_at = $6,
        location = $7, description = $8, remind_minutes = $9, note_id = $10, project_id = $11, reminded_at = NULL,
-       updated_at = $12
-     WHERE id = $13`,
+       habit_id = $12, habit_sub_id = $13, updated_at = $14
+     WHERE id = $15`,
     [e.title, e.kind, e.day, e.allDay ? 1 : 0, e.startAt, e.endAt, e.location, e.description,
-     e.remindMinutes, e.noteId, e.projectId, nowIso(), id],
+     e.remindMinutes, e.noteId, e.projectId, e.habitId ?? null, e.habitId ? e.habitSubId ?? null : null, nowIso(), id],
   );
 }
 
