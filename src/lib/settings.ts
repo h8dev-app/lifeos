@@ -29,6 +29,8 @@ export interface Settings {
   backgroundMode: "wallpaper" | "transparent" | "scene";
   /** Veil over an ambiance's scene, 0 to 0.95. */
   sceneDim: number;
+  /** Automatic weekly review with Anthropic/OpenAI: the week's figures may be sent (explicit consent). */
+  reviewCloudConsent: boolean;
   /** Reminders: "island" (top of every screen, app theme) or "system" (GNOME notifications). */
   notifyStyle: string;
   /** Panel opacity, 0 (see-through) to 1 (opaque). */
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backgroundMode: "transparent",
   sceneDim: 0.15,
   notifyStyle: "island",
+  reviewCloudConsent: false,
   panelOpacity: 0.94,
   glassBlur: 0,
 };

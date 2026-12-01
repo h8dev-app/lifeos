@@ -3,14 +3,18 @@
   import { app, guard } from "../lib/app.svelte";
   import { listEvents } from "../lib/db/events";
   import { formatMinutes, minutesOf, type AgendaEvent } from "../lib/agenda/agenda";
-  import { addDays, formatDay, today } from "../lib/dates";
+  import { addDays, formatDay } from "../lib/dates";
+  import { clock, useClock } from "../lib/now.svelte";
+  import { onMount } from "svelte";
 
   // Appointments and memos. "today": today (+ a line for tomorrow);
   // "3days" / "week": the next days, grouped by day.
   let { range = "today", bare = false }: { range?: string; bare?: boolean } = $props();
 
   let items = $state<AgendaEvent[]>([]);
-  const t = $derived(today());
+  // Shared clock: the block moves to the new day at midnight (and reloads).
+  const t = $derived(clock.today);
+  onMount(() => useClock());
   const span = $derived(range === "week" ? 6 : range === "3days" ? 2 : 1);
 
   $effect(() => {

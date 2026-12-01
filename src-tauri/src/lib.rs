@@ -50,6 +50,7 @@ fn run_island(mut context: tauri::Context) {
         .invoke_handler(tauri::generate_handler![
             island::island_ready,
             island::island_hide,
+            island::island_hit,
             island::island_dismiss,
             widgets::widget_open_app
         ])

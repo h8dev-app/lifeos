@@ -84,6 +84,14 @@ pub fn island_notify(state: tauri::State<Island>, note: serde_json::Value) -> Re
 // --------------------------------------------------------- island process
 
 static READY: AtomicBool = AtomicBool::new(false);
+/** Last sign of life of the page (a note, a change of the clickable area). */
+static ACTIVE_AT: Mutex<Option<Instant>> = Mutex::new(None);
+/// Shown windows with no sign of life for this long are hidden (page stuck or crashed).
+const STUCK: Duration = Duration::from_secs(40);
+
+fn alive() {
+    *ACTIVE_AT.lock().unwrap() = Some(Instant::now());
+}
 /// Recent notes, for windows whose page was not loaded yet when they came.
 static RECENT: Mutex<Vec<(Instant, serde_json::Value)>> = Mutex::new(Vec::new());
 
@@ -127,7 +135,8 @@ fn sync_windows(app: &AppHandle) {
 }
 
 /// Override-redirect: the window manager leaves it alone (exact place, above
-/// full-screen windows, no focus, no animation), like a tooltip.
+/// full-screen windows, no focus, no animation), like a tooltip. Clicks go
+/// through it until the page says where the pill is (`island_hit`).
 #[cfg(target_os = "linux")]
 fn unmanaged(w: &tauri::WebviewWindow) {
     use gtk::prelude::*;
@@ -137,10 +146,38 @@ fn unmanaged(w: &tauri::WebviewWindow) {
             gdk_window.set_override_redirect(true);
         }
     }
+    set_hit(w, 0, 0, 0, 0);
 }
 
 #[cfg(not(target_os = "linux"))]
 fn unmanaged(_w: &tauri::WebviewWindow) {}
+
+/// Only this rectangle of the window takes clicks (empty: none). The rest
+/// lets them through to what is below (the GNOME clock, a browser tab…).
+#[cfg(target_os = "linux")]
+fn set_hit(w: &tauri::WebviewWindow, x: i32, y: i32, width: i32, height: i32) {
+    use gtk::prelude::*;
+    if let Ok(gw) = w.gtk_window() {
+        if let Some(gdk_window) = gw.window() {
+            let region = if width > 0 && height > 0 {
+                gtk::cairo::Region::create_rectangle(&gtk::cairo::RectangleInt::new(x, y, width, height))
+            } else {
+                gtk::cairo::Region::create()
+            };
+            gdk_window.input_shape_combine_region(&region, 0, 0);
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn set_hit(_w: &tauri::WebviewWindow, _x: i32, _y: i32, _width: i32, _height: i32) {}
+
+/// The pill's rectangle in this window (logical pixels); 0 × 0 when folded away.
+#[tauri::command]
+pub fn island_hit(window: tauri::WebviewWindow, x: i32, y: i32, width: i32, height: i32) {
+    alive();
+    set_hit(&window, x, y, width, height);
+}
 
 /// A note came from the main process: show it on every screen.
 fn deliver(app: &AppHandle, line: &str) {
@@ -151,6 +188,7 @@ fn deliver(app: &AppHandle, line: &str) {
         recent.retain(|(t, _)| t.elapsed() < BACKLOG);
         recent.push((Instant::now(), note.clone()));
     }
+    alive();
     for w in app.webview_windows().into_values() {
         let _ = w.show();
     }
@@ -170,6 +208,7 @@ pub fn island_ready() -> Vec<serde_json::Value> {
 /// Nothing left to show in this window: hide it (it lets clicks through again).
 #[tauri::command]
 pub fn island_hide(window: tauri::WebviewWindow) {
+    set_hit(&window, 0, 0, 0, 0);
     let _ = window.hide();
 }
 
@@ -181,6 +220,22 @@ pub fn island_dismiss(app: AppHandle, id: String) {
 
 /// Listen to the main process. Windows are made with the first note.
 pub fn setup_island(app: &tauri::App) {
+    // Safety net: windows left shown by a stuck page are hidden.
+    let watcher = app.handle().clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(5));
+        let stale = ACTIVE_AT.lock().unwrap().is_some_and(|t| t.elapsed() > STUCK);
+        if stale {
+            *ACTIVE_AT.lock().unwrap() = None;
+            let h = watcher.clone();
+            let _ = watcher.run_on_main_thread(move || {
+                for w in h.webview_windows().into_values() {
+                    set_hit(&w, 0, 0, 0, 0);
+                    let _ = w.hide();
+                }
+            });
+        }
+    });
     let handle = app.handle().clone();
     std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines() {

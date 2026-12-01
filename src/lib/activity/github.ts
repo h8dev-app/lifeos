@@ -54,7 +54,7 @@ export async function fetchGithubEvents(user: string): Promise<GithubEvent[]> {
   if (!isValidGithubUser(user)) throw new Error(`Pseudo GitHub invalide : « ${user} ».`);
   const token = await secretExists("github_token");
   const res = await secureFetch(
-    `https://api.github.com/users/${user}/events?per_page=100`,
+    `https://api.github.com/users/${encodeURIComponent(user)}/events?per_page=100`,
     "GET",
     undefined,
     token ? "github_token" : null,

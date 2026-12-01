@@ -173,22 +173,35 @@
     return new Date(Math.min(...starts.map((d) => d.getTime())));
   }
 
+  /** Bumped on each load: answers of a project left meanwhile are dropped. */
+  let loadSeq = 0;
+
   async function loadDetail(p: Project) {
-    stories = hasModule(p.modules, "backlog") ? await listStories(p.id) : [];
-    projExams = hasModule(p.modules, "exams") ? await listExams(p.id) : [];
-    if (hasModule(p.modules, "binder")) {
-      const [secs, all] = await Promise.all([listSections(p.id), listNotes()]);
-      binderInfo = { sections: secs, notes: p.notesFolder ? all.filter((n) => n.folder === p.notesFolder).length : 0 };
-    }
-    if (hasModule(p.modules, "goals") || hasModule(p.modules, "habits")) {
-      projEntries = await listEntriesBetween(entriesSince(p).toISOString(), new Date().toISOString());
-    }
-    const [allNotes, evs] = await Promise.all([listNotes(), listProjectEvents(p.id, today())]);
+    const my = ++loadSeq;
+    const backlog = hasModule(p.modules, "backlog");
+    const exams = hasModule(p.modules, "exams");
+    const binder = hasModule(p.modules, "binder");
+    const habits = hasModule(p.modules, "goals") || hasModule(p.modules, "habits");
+    const [st, ex, secs, entries, allNotes, evs] = await Promise.all([
+      backlog ? listStories(p.id) : Promise.resolve([]),
+      exams ? listExams(p.id) : Promise.resolve([]),
+      binder ? listSections(p.id) : Promise.resolve(null),
+      habits ? listEntriesBetween(entriesSince(p).toISOString(), new Date().toISOString()) : Promise.resolve(null),
+      listNotes(),
+      listProjectEvents(p.id, today()),
+    ]);
+    if (my !== loadSeq) return;
+    stories = st;
+    projExams = ex;
+    if (secs) binderInfo = { sections: secs, notes: p.notesFolder ? allNotes.filter((n) => n.folder === p.notesFolder).length : 0 };
+    if (entries) projEntries = entries;
     notes = p.notesFolder ? allNotes.filter((n) => n.folder === p.notesFolder) : [];
     events = evs;
     commits = null;
     if (p.repo && hasModule(p.modules, "github")) {
-      fetchRepoCommits(p.repo).then((c) => (commits = c)).catch((e) => (commits = { error: String(e.message ?? e) }));
+      fetchRepoCommits(p.repo)
+        .then((c) => { if (my === loadSeq) commits = c; })
+        .catch((e) => { if (my === loadSeq) commits = { error: String(e.message ?? e) }; });
     }
   }
 

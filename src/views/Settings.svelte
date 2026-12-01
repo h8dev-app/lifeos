@@ -384,6 +384,16 @@
       onchange={(e) => set("weeklyReviewAuto", e.currentTarget.checked)} />
     Générer automatiquement le bilan de la semaine passée, à partir du lundi
   </label>
+  {#if app.settings.aiProvider !== "ollama"}
+    <label class="check">
+      <input type="checkbox" checked={app.settings.reviewCloudConsent}
+        onchange={(e) => set("reviewCloudConsent", e.currentTarget.checked)} />
+      J'autorise l'envoi automatique des chiffres de ma semaine à {app.settings.aiProvider === "anthropic" ? "Anthropic" : "OpenAI"} (avec ma clé API) pour rédiger ce bilan
+    </label>
+    {#if !app.settings.reviewCloudConsent}
+      <p class="hint">Sans cette autorisation, le bilan automatique attend : rien n'est envoyé. <code>/bilan</code> à la main reste possible.</p>
+    {/if}
+  {/if}
   <p class="hint">Note <code>bilan-AAAA-sNN.md</code> dans Notes. Chiffres calculés par LifeOS, texte écrit par l'IA choisie ci-dessous. À la main : <code>/bilan</code> (semaine en cours) ou <code>/bilan -1</code>.</p>
 
   <h2 id="set-ia">IA</h2>

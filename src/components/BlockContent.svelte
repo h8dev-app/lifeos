@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { clock, useClock } from "../lib/now.svelte";
+  import { onMount } from "svelte";
   import { marked } from "marked";
   import DOMPurify from "dompurify";
   import Icon from "./Icon.svelte";
@@ -35,9 +36,9 @@
   const str = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : "");
 
   // ------------------------------------------------------------ clock
-  let now = $state(new Date());
-  const timer = setInterval(() => (now = new Date()), 1000);
-  onDestroy(() => clearInterval(timer));
+  // Shared clock (one timer for every block); every second only for a clock block.
+  const now = $derived(clock.now);
+  onMount(() => useClock(block.type === "clock"));
   const seconds = $derived(o.seconds === true);
 
   // ------------------------------------------------------------ tasks

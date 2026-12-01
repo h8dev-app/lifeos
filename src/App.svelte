@@ -21,7 +21,7 @@
   import { createEvent } from "./lib/db/events";
   import { GITHUB_POLL_MS } from "./lib/activity/sync";
   import { loadWallpaper } from "./lib/wallpaper";
-  import { autoReviewIfDue, generateReview, weekFromArgs, type ReviewResult } from "./lib/review/generate";
+  import { autoReviewDue, autoReviewIfDue, generateReview, weekFromArgs, type ReviewResult } from "./lib/review/generate";
   import EntryPreview from "./components/EntryPreview.svelte";
   import { getProvider } from "./lib/ai/registry";
   import {
@@ -273,8 +273,18 @@
   }
 
   /** From Monday: last week's review, once, without asking. */
+  let cloudReviewAsked = false;
   async function autoReview() {
     if (!app.settings.weeklyReviewAuto || reviewBusy) return;
+    // Nothing leaves the computer without consent: with a cloud AI, the
+    // automatic review needs the box ticked in Réglages (/bilan stays manual).
+    if (app.settings.aiProvider !== "ollama" && !app.settings.reviewCloudConsent) {
+      if (!cloudReviewAsked) {
+        cloudReviewAsked = true;
+        if (await autoReviewDue()) say("Bilan automatique en attente : autorise l'envoi à l'IA dans Réglages → Bilan hebdomadaire, ou tape /bilan -1.", "info");
+      }
+      return;
+    }
     reviewBusy = true;
     try {
       const r = await autoReviewIfDue();

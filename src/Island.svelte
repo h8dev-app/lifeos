@@ -24,6 +24,22 @@
 
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+  /** Pill sizes (see the CSS) and its gap to the top of the window. */
+  const SIZE: Record<Phase, [number, number]> = { hidden: [0, 0], pill: [128, 34], open: [440, 84] };
+  const TOP = 6;
+  // Only the pill takes clicks; the rest of the window lets them through.
+  $effect(() => {
+    const [w, h] = SIZE[phase];
+    const x = Math.round((window.innerWidth - w) / 2);
+    invoke("island_hit", { x: w ? x - 2 : 0, y: w ? TOP - 2 : 0, width: w ? w + 4 : 0, height: h ? h + 4 : 0 }).catch(() => {});
+  });
+
+  /** Fold away and hide the window, whatever went wrong before. */
+  function hideWindow() {
+    phase = "hidden";
+    invoke("island_hide").catch(() => {});
+  }
+
   /** The theme may have changed in LifeOS since the last note. */
   async function refreshTheme() {
     try {
@@ -39,7 +55,7 @@
     const n = parseNote(raw);
     if (!n) return;
     queue = enqueue(queue, current, n, seen);
-    if (!current) void next();
+    if (!current) next().catch((e) => { console.error("island", e); hideWindow(); });
   }
 
   /** Show the next note, or fold away and hide the window. */
@@ -52,14 +68,15 @@
       if (my !== step) return;
       phase = "hidden";
       await wait(360);
-      if (my === step) invoke("island_hide").catch(() => {});
+      if (my === step) hideWindow();
       return;
     }
     queue = queue.slice(1);
     seen.add(n.id);
     current = n;
     if (phase === "hidden") {
-      await refreshTheme();
+      // At most 1 s for the theme: the note shows anyway.
+      await Promise.race([refreshTheme(), wait(1000)]);
       if (my !== step) return;
       phase = "pill";
       await wait(260);
@@ -82,7 +99,7 @@
     current = null;
     phase = "pill";
     const my = ++step;
-    setTimeout(() => { if (my === step) void next(); }, 380);
+    setTimeout(() => { if (my === step) next().catch((e) => { console.error("island", e); hideWindow(); }); }, 380);
   }
 
   function pause() {

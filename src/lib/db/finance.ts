@@ -25,11 +25,11 @@ export async function addFinCategory(name: string, kind: "expense" | "income"): 
   return id;
 }
 
-/** Find a category by name (case-insensitive) or create it. */
+/** Find a category of this kind by name (case-insensitive) or create it. */
 export async function ensureFinCategory(name: string, kind: "expense" | "income"): Promise<string> {
   const db = await getDb();
   const found = await db.select<{ id: string }[]>(
-    "SELECT id FROM fin_categories WHERE deleted_at IS NULL AND name = $1 COLLATE NOCASE", [name.trim()],
+    "SELECT id FROM fin_categories WHERE deleted_at IS NULL AND kind = $2 AND name = $1 COLLATE NOCASE", [name.trim(), kind],
   );
   return found[0]?.id ?? addFinCategory(name, kind);
 }

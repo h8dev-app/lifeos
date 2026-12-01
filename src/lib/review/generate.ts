@@ -94,6 +94,11 @@ export function weekFromArgs(args: string, now = new Date()): Week | null {
  * Auto mode: from Monday on, generate last week's review once if it does not
  * exist yet. Returns the result, or null when nothing was done.
  */
+/** Is last week's review still to write (auto mode)? */
+export async function autoReviewDue(): Promise<boolean> {
+  return !(await noteFileExists(reviewFileName(previousWeek(isoWeek(new Date())))));
+}
+
 export async function autoReviewIfDue(): Promise<ReviewResult | null> {
   const last = previousWeek(isoWeek(new Date()));
   if (await noteFileExists(reviewFileName(last))) return null;

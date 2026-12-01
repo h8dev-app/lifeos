@@ -3,7 +3,9 @@
   import { flip } from "svelte/animate";
   import { guard, reloadTasks } from "../lib/app.svelte";
   import { deleteTask, postponeTask, setTaskDone, type Task } from "../lib/db/tasks";
-  import { formatDay, today } from "../lib/dates";
+  import { formatDay } from "../lib/dates";
+  import { clock, useClock } from "../lib/now.svelte";
+  import { onMount } from "svelte";
   import { priorityOf } from "../lib/tasks/board";
   import { app } from "../lib/app.svelte";
 
@@ -11,7 +13,8 @@
   let { tasks, compact = false }: { tasks: Task[]; compact?: boolean } = $props();
 
   const run = (action: () => Promise<void>) => guard(async () => { await action(); await reloadTasks(); });
-  const overdue = (t: Task) => !t.doneAt && t.dueDate !== null && t.dueDate < today();
+  onMount(() => useClock());
+  const overdue = (t: Task) => !t.doneAt && t.dueDate !== null && t.dueDate < clock.today;
 </script>
 
 <ul>

@@ -4,7 +4,8 @@
   // resize it by the corner; its place is kept in widget-<id>.json.
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
-  import { getCurrentWindow, LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/window";
+  import { availableMonitors, getCurrentWindow, LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/window";
+  import { placeOnScreen, type Screen } from "./lib/ui/widgetPlace";
   import { load } from "@tauri-apps/plugin-store";
   import BlockContent from "./components/BlockContent.svelte";
   import Icon from "./components/Icon.svelte";
@@ -64,12 +65,28 @@
   }
 
   /** Put the window back where the user left it (or in the top-left corner). */
+  /** Connected screens (physical pixels). */
+  async function screens(): Promise<Screen[]> {
+    const list = await availableMonitors().catch(() => []);
+    return list.map((m) => ({ x: m.position.x, y: m.position.y, w: m.size.width, h: m.size.height }));
+  }
+
+  /** Shown again: a screen may have been unplugged while it was hidden. */
+  async function keepOnScreen() {
+    const [pos, size, list] = await Promise.all([win.outerPosition(), win.innerSize(), screens()]);
+    const g = placeOnScreen({ x: pos.x, y: pos.y, w: size.width, h: size.height }, list);
+    if (g.x !== pos.x || g.y !== pos.y) await win.setPosition(new PhysicalPosition(g.x, g.y));
+    if (g.w !== size.width || g.h !== size.height) await win.setSize(new PhysicalSize(g.w, g.h));
+  }
+
   async function restorePlace(type: BlockType) {
     const store = await load(`widget-${id}.json`, { autoSave: true, defaults: {} });
     const geom = await store.get<{ x: number; y: number; w: number; h: number }>("geom");
     if (geom && [geom.x, geom.y, geom.w, geom.h].every(Number.isFinite)) {
-      await win.setSize(new PhysicalSize(geom.w, geom.h));
-      await win.setPosition(new PhysicalPosition(geom.x, geom.y));
+      // The screen it was on may be unplugged: keep it on a connected one.
+      const g = placeOnScreen(geom, await screens());
+      await win.setSize(new PhysicalSize(g.w, g.h));
+      await win.setPosition(new PhysicalPosition(g.x, g.y));
     } else {
       const [w, h] = SIZE[type] ?? [330, 380];
       await win.setSize(new LogicalSize(w, h));
@@ -103,7 +120,7 @@
     };
     const t = setInterval(refresh, REFRESH_MS);
     // Shown again (LifeOS was closed): changes may have been made there.
-    const un = listen("widget://shown", refresh);
+    const un = listen("widget://shown", () => { refresh(); keepOnScreen().catch((e) => console.error("widget place", e)); });
     return () => {
       clearInterval(t);
       un.then((f) => f());
