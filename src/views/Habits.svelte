@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import Icon from "../components/Icon.svelte";
   import CategoryIcon from "../components/CategoryIcon.svelte";
   import { app, guard, reloadEntries, say } from "../lib/app.svelte";
@@ -185,8 +186,7 @@
       <header>
         <CategoryIcon icon={habit.icon} color={habit.color} size={26} />
         {#if renaming}
-          <!-- svelte-ignore a11y_autofocus -->
-          <input class="rename" value={habit.name} autofocus onblur={renameNow}
+          <input class="rename" value={habit.name} use:focusOnMount onblur={renameNow}
             onkeydown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); if (e.key === "Escape") { e.stopPropagation(); renaming = false; } }} />
         {:else}
           <h2>{habit.name}</h2>
@@ -216,8 +216,7 @@
           {@const n = todayOf(s.id).length}
           <li>
             {#if editingSub === s.id}
-              <!-- svelte-ignore a11y_autofocus -->
-              <input class="sname-in" value={s.name} autofocus onblur={(e) => renameSubNow(s.id, e)}
+              <input class="sname-in" value={s.name} use:focusOnMount onblur={(e) => renameSubNow(s.id, e)}
                 onkeydown={(e) => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); if (e.key === "Escape") { e.stopPropagation(); editingSub = null; } }} />
             {:else}
               <span class="sname">{s.name}</span>
@@ -244,8 +243,7 @@
         {/if}
         <li class="add">
           {#if addingSub}
-            <!-- svelte-ignore a11y_autofocus -->
-            <input bind:value={newSub} autofocus placeholder="Nom de la sous-habitude (ex. Salle, Course)"
+            <input bind:value={newSub} use:focusOnMount placeholder="Nom de la sous-habitude (ex. Salle, Course)"
               onkeydown={(e) => { if (e.key === "Enter") addSubNow(); if (e.key === "Escape") { e.stopPropagation(); addingSub = false; } }} />
             <button class="ui-btn sm primary" onclick={addSubNow} disabled={!newSub.trim()}>Ajouter</button>
             <button class="ui-btn sm ghost" onclick={() => (addingSub = false)}>Annuler</button>

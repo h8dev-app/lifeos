@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import { portal } from "../lib/ui/portal";
   import { onMount } from "svelte";
   import { sanitizeFolderName } from "../lib/notes/markdown";
@@ -58,8 +59,7 @@
       { value: NEW, label: "+ Nouvelle catégorie…" },
     ]} />
     {#if choice === NEW}
-      <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={newFolder} placeholder="Nom de la catégorie (ex. Cours)" aria-label="Nouvelle catégorie" autofocus />
+      <input bind:value={newFolder} placeholder="Nom de la catégorie (ex. Cours)" aria-label="Nouvelle catégorie" use:focusOnMount />
     {/if}
 
     <div class="actions">

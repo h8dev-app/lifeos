@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
   import Select from "./Select.svelte";
@@ -154,8 +155,7 @@
             {#if newCat === null}
               <button type="button" class="ghost" onclick={() => (newCat = "")}><Icon name="plus" size={14} /> Nouvelle</button>
             {:else}
-              <!-- svelte-ignore a11y_autofocus -->
-              <input class="newcat" bind:value={newCat} placeholder="Nom" autofocus
+              <input class="newcat" bind:value={newCat} placeholder="Nom" use:focusOnMount
                 onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); createCat(); } else if (e.key === "Escape") { e.stopPropagation(); newCat = null; } }} />
               <button type="button" class="ghost" onclick={createCat}><Icon name="check" size={14} /></button>
             {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import Icon from "./Icon.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
   import { app, guard, reloadEntries } from "../lib/app.svelte";
@@ -102,8 +103,7 @@
         </button>
         {#if adding}
           <div class="add">
-            <!-- svelte-ignore a11y_autofocus -->
-            <input bind:value={newName} autofocus placeholder="Nouvelle sous-habitude"
+            <input bind:value={newName} use:focusOnMount placeholder="Nouvelle sous-habitude"
               onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); create(); } }} />
             <button type="button" class="ui-btn sm primary" onclick={create} disabled={!newName.trim()}>OK</button>
           </div>

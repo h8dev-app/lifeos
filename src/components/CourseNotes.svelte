@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
   import Select from "./Select.svelte";
@@ -157,8 +158,7 @@
   <button class="chip" class:on={filter === ALL} onclick={() => (filter = ALL)}>Toutes <span>{notes.length}</span></button>
   {#each sections as s (s.id)}
     {#if renaming === s.id}
-      <!-- svelte-ignore a11y_autofocus -->
-      <input class="rename" bind:value={renameValue} autofocus onblur={() => saveRename(s)}
+      <input class="rename" bind:value={renameValue} use:focusOnMount onblur={() => saveRename(s)}
         onkeydown={(e) => { if (e.key === "Enter") saveRename(s); if (e.key === "Escape") { e.stopPropagation(); renaming = null; } }} />
     {:else}
       <span class="chip-wrap">

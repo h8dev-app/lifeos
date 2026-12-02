@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import { portal } from "../lib/ui/portal";
   import Icon from "./Icon.svelte";
   import { onMount } from "svelte";
@@ -194,8 +195,7 @@
         {/if}
       </div>
       {#if category === NEW && !tokens?.category}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input bind:value={newCategory} placeholder="Nom (ex. Cours)" aria-label="Nouvelle catégorie" autofocus />
+        <input bind:value={newCategory} placeholder="Nom (ex. Cours)" aria-label="Nouvelle catégorie" use:focusOnMount />
       {/if}
 
       {#if !more}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import Icon from "../components/Icon.svelte";
   import { flip } from "svelte/animate";
   import { onMount } from "svelte";
@@ -181,8 +182,7 @@
         </button>
       {/if}
       {#if newFolderMode}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input class="search" placeholder="Nom de la catégorie" bind:value={newFolderName} autofocus
+        <input class="search" placeholder="Nom de la catégorie" bind:value={newFolderName} use:focusOnMount
           onkeydown={(e) => { if (e.key === "Enter") addFolder(); if (e.key === "Escape") { e.stopPropagation(); newFolderMode = false; } }}
           onblur={addFolder} />
       {:else}

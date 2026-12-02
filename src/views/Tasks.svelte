@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import Icon from "../components/Icon.svelte";
   import { flip } from "svelte/animate";
   import { crossfade, scale } from "svelte/transition";
@@ -224,8 +225,7 @@
       <span class="muted">Sans catégorie</span><span class="n">{count(null)}</span>
     </button>
     {#if newCatMode}
-      <!-- svelte-ignore a11y_autofocus -->
-      <input class="cat-input" placeholder="Nom de la catégorie" bind:value={newCatName} autofocus
+      <input class="cat-input" placeholder="Nom de la catégorie" bind:value={newCatName} use:focusOnMount
         onkeydown={(e) => { if (e.key === "Enter") addCategory(); if (e.key === "Escape") { e.stopPropagation(); newCatMode = false; } }}
         onblur={addCategory} />
     {:else}

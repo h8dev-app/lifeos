@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "../lib/ui/focus";
   import { onMount } from "svelte";
   import Icon from "./Icon.svelte";
   import Select from "./Select.svelte";
@@ -95,8 +96,7 @@
         ]} />
       </div>
       {#if category === NEW}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input bind:value={newCategory} placeholder="Nom (ex. Dev, CDP, Design…)" aria-label="Nouvelle catégorie" autofocus />
+        <input bind:value={newCategory} placeholder="Nom (ex. Dev, CDP, Design…)" aria-label="Nouvelle catégorie" use:focusOnMount />
       {/if}
 
       <span class="label">Priorité</span>
