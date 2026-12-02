@@ -9,6 +9,7 @@ mod backup;
 mod db;
 mod island;
 mod local_fetch;
+mod media;
 mod overlay;
 mod wallpaper;
 mod pty;
@@ -82,6 +83,9 @@ fn run_widget(mut context: tauri::Context, kind: String) {
         .invoke_handler(tauri::generate_handler![
             db::db_url,
             local_fetch::local_fetch,
+            media::media_players,
+            media::media_control,
+            media::media_art,
             widgets::widget_ready,
             widgets::widget_quit,
             widgets::widget_open_app
@@ -137,6 +141,9 @@ fn run_main(context: tauri::Context) {
             secrets::secret_exists,
             secure_fetch::secure_fetch,
             local_fetch::local_fetch,
+            media::media_players,
+            media::media_control,
+            media::media_art,
             widgets::widget_open,
             widgets::widget_close,
             island::island_notify,

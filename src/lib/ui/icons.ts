@@ -79,6 +79,11 @@ import TrendingDown from "@lucide/svelte/icons/trending-down";
 import List from "@lucide/svelte/icons/list";
 import ArrowDownLeft from "@lucide/svelte/icons/arrow-down-left";
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+import Play from "@lucide/svelte/icons/play";
+import Pause from "@lucide/svelte/icons/pause";
+import SkipBack from "@lucide/svelte/icons/skip-back";
+import SkipForward from "@lucide/svelte/icons/skip-forward";
+import AudioLines from "@lucide/svelte/icons/audio-lines";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const ICONS: Record<IconName, Component<any>> = {
@@ -160,4 +165,9 @@ export const ICONS: Record<IconName, Component<any>> = {
   "list": List,
   "arrow-down-left": ArrowDownLeft,
   "arrow-up-right": ArrowUpRight,
+  play: Play,
+  pause: Pause,
+  "skip-back": SkipBack,
+  "skip-forward": SkipForward,
+  "audio-lines": AudioLines,
 };

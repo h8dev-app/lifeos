@@ -28,7 +28,7 @@
   };
   /** First size of a widget (logical px), by block type. */
   const SIZE: Partial<Record<BlockType, [number, number]>> = {
-    clock: [260, 140], streaks: [360, 150], memo: [280, 240], project: [330, 300],
+    clock: [260, 140], streaks: [360, 150], memo: [280, 240], project: [330, 300], music: [340, 170],
   };
   const REFRESH_MS = 30_000;
 
@@ -142,7 +142,7 @@
       <Icon name="x" size={14} />
     </button>
   </header>
-  <div class="body" class:clock={block?.type === "clock"}>
+  <div class="body" class:clock={block?.type === "clock"} class:fill={block?.type === "music"}>
     {#if block}<BlockContent {block} hideTitle onoptions={(options) => block && saveContent({ ...block, options })} />{/if}
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -175,6 +175,7 @@
   header button:hover { background: var(--surface); color: var(--text); }
   .body { flex: 1; min-height: 0; overflow: auto; padding: 0 14px 12px; }
   .body.clock { padding: 0 8px 8px; }
+  .body.fill { display: flex; flex-direction: column; }
   .resize {
     position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; cursor: nwse-resize;
     border-right: 2px solid var(--border); border-bottom: 2px solid var(--border); border-bottom-right-radius: 10px;

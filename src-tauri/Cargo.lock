@@ -2565,6 +2565,7 @@ dependencies = [
 name = "lifeos"
 version = "0.26.0"
 dependencies = [
+ "base64 0.22.1",
  "gtk",
  "keyring",
  "portable-pty",
@@ -2581,6 +2582,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-sql",
  "tauri-plugin-store",
+ "zbus 5.19.0",
 ]
 
 [[package]]

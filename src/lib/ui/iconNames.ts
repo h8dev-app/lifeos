@@ -81,6 +81,11 @@ export const ICON_NAMES = [
   "list",
   "arrow-down-left",
   "arrow-up-right",
+  "play",
+  "pause",
+  "skip-back",
+  "skip-forward",
+  "audio-lines",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

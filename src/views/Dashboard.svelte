@@ -241,7 +241,7 @@
   .editing .w { cursor: grab; outline: 1px dashed var(--accent); outline-offset: -1px; user-select: none; touch-action: none; }
   .editing .w:focus-visible { outline: 2px solid var(--accent); }
   .editing .body { pointer-events: none; opacity: 0.55; }
-  .w-memo .body { display: flex; flex-direction: column; }
+  .w-memo .body, .w-music .body { display: flex; flex-direction: column; }
   .w.dragging { cursor: grabbing; box-shadow: var(--shadow); }
   /* Settings and pin buttons, top-right of each block (visible on hover). */
   .actions { position: absolute; top: 8px; right: 8px; z-index: 1; display: flex; gap: 2px; }
