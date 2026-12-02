@@ -24,7 +24,7 @@ import type { HabitSub } from "./habits/habits";
 import { listMilestones, listProjects } from "./db/projects";
 import type { Milestone, Project } from "./projects/projects";
 
-export type View = "dashboard" | "tasks" | "projects" | "agenda" | "habits" | "finance" | "notes" | "activity" | "claude" | "settings";
+export type View = "dashboard" | "tasks" | "projects" | "agenda" | "habits" | "tables" | "finance" | "notes" | "activity" | "claude" | "settings";
 
 /** Entry proposed by the AI, waiting for the user's confirmation. */
 export interface PendingEntry {
@@ -54,6 +54,10 @@ export const app = $state({
   agendaVersion: 0,
   /** Bumped when finance operations change (commands), so the Finance view reloads. */
   financeVersion: 0,
+  /** Bumped when table rows change elsewhere (follow-ups block, goals). */
+  tablesVersion: 0,
+  /** Table (and row) to show when the Tableaux tab opens. */
+  openTable: null as { tableId: string; rowId?: string } | null,
   /** Finance categories (names), for #autocompletion of /depense, /revenu. */
   financeCategories: [] as string[],
   /** Sub-habits (Sport › Salle…) and weekly goals, loaded with the habits. */

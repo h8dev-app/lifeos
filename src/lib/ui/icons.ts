@@ -84,6 +84,24 @@ import Pause from "@lucide/svelte/icons/pause";
 import SkipBack from "@lucide/svelte/icons/skip-back";
 import SkipForward from "@lucide/svelte/icons/skip-forward";
 import AudioLines from "@lucide/svelte/icons/audio-lines";
+import Table from "@lucide/svelte/icons/table";
+import Sheet from "@lucide/svelte/icons/sheet";
+import Kanban from "@lucide/svelte/icons/kanban";
+import FileSpreadsheet from "@lucide/svelte/icons/file-spreadsheet";
+import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+import Download from "@lucide/svelte/icons/download";
+import Unlink from "@lucide/svelte/icons/unlink";
+import Phone from "@lucide/svelte/icons/phone";
+import Mail from "@lucide/svelte/icons/mail";
+import Hash from "@lucide/svelte/icons/hash";
+import Euro from "@lucide/svelte/icons/euro";
+import Type from "@lucide/svelte/icons/type";
+import TextAlignStart from "@lucide/svelte/icons/text-align-start";
+import CircleDot from "@lucide/svelte/icons/circle-dot";
+import ArrowUp from "@lucide/svelte/icons/arrow-up";
+import ArrowDown from "@lucide/svelte/icons/arrow-down";
+import Ellipsis from "@lucide/svelte/icons/ellipsis";
+import Goal from "@lucide/svelte/icons/goal";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const ICONS: Record<IconName, Component<any>> = {
@@ -170,4 +188,22 @@ export const ICONS: Record<IconName, Component<any>> = {
   "skip-back": SkipBack,
   "skip-forward": SkipForward,
   "audio-lines": AudioLines,
+  table: Table,
+  sheet: Sheet,
+  kanban: Kanban,
+  "file-spreadsheet": FileSpreadsheet,
+  "refresh-cw": RefreshCw,
+  download: Download,
+  unlink: Unlink,
+  phone: Phone,
+  mail: Mail,
+  hash: Hash,
+  euro: Euro,
+  type: Type,
+  "text-align-start": TextAlignStart,
+  "circle-dot": CircleDot,
+  "arrow-up": ArrowUp,
+  "arrow-down": ArrowDown,
+  ellipsis: Ellipsis,
+  goal: Goal,
 };

@@ -49,6 +49,7 @@
   import { matchTitle, resolveHabitCommand } from "./lib/habits/habits";
   import { checkAgendaHabits } from "./lib/habits/checkins";
   import Habits from "./views/Habits.svelte";
+  import Tables from "./views/Tables.svelte";
   import type { PaletteAction } from "./lib/commands/palette";
   import { backupNow } from "./lib/backup";
   import Scene from "./components/scenes/Scene.svelte";
@@ -474,6 +475,7 @@
           {:else if app.view === "projects"}<Projects />
           {:else if app.view === "agenda"}<Agenda />
           {:else if app.view === "habits"}<Habits />
+          {:else if app.view === "tables"}<Tables />
           {:else if app.view === "finance"}<Finance />
           {:else if app.view === "notes"}<Notes />
           {:else if app.view === "activity"}<Activity />

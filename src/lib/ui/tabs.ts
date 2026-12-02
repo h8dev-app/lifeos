@@ -5,7 +5,7 @@
 import type { IconName } from "./iconNames";
 
 export type TabView =
-  | "dashboard" | "tasks" | "projects" | "agenda" | "habits" | "finance" | "notes" | "activity" | "claude" | "settings";
+  | "dashboard" | "tasks" | "projects" | "agenda" | "habits" | "tables" | "finance" | "notes" | "activity" | "claude" | "settings";
 
 export const ALL_TABS: { view: TabView; label: string; icon: IconName }[] = [
   { view: "dashboard", label: "Accueil", icon: "house" },
@@ -13,6 +13,7 @@ export const ALL_TABS: { view: TabView; label: string; icon: IconName }[] = [
   { view: "projects", label: "Projets", icon: "briefcase" },
   { view: "agenda", label: "Agenda", icon: "calendar" },
   { view: "habits", label: "Habitudes", icon: "flame" },
+  { view: "tables", label: "Tableaux", icon: "sheet" },
   { view: "finance", label: "Finance", icon: "wallet" },
   { view: "notes", label: "Notes", icon: "notebook-pen" },
   { view: "activity", label: "Activité", icon: "activity" },
@@ -26,7 +27,7 @@ export const DEFAULT_TABS = ALL_TABS.map((t) => t.view).join(",");
  * Tabs added after the user may have saved a list: shown at their usual
  * place unless the saved list hides them ("!finance").
  */
-const NEW_TABS: TabView[] = ["finance", "habits"];
+const NEW_TABS: TabView[] = ["finance", "habits", "tables"];
 
 /** Always shown: the home screen, and Réglages (to bring the others back). */
 export const LOCKED_TABS: TabView[] = ["dashboard", "settings"];

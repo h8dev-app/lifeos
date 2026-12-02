@@ -15,6 +15,7 @@ mod wallpaper;
 mod pty;
 mod secrets;
 mod secure_fetch;
+mod sheets;
 mod widgets;
 
 use tauri::{
@@ -122,6 +123,8 @@ fn run_main(context: tauri::Context) {
         .plugin(tauri_plugin_store::Builder::default().build())
         // System notifications for agenda reminders.
         .plugin(tauri_plugin_notification::init())
+        // Open/save dialogs, used from Rust only (sheets.rs): no JS permission.
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -144,6 +147,10 @@ fn run_main(context: tauri::Context) {
             media::media_players,
             media::media_control,
             media::media_art,
+            sheets::sheet_pick,
+            sheets::sheet_read,
+            sheets::sheet_fetch,
+            sheets::sheet_save_csv,
             widgets::widget_open,
             widgets::widget_close,
             island::island_notify,
