@@ -6,7 +6,7 @@
   import TableBoard from "../components/tables/TableBoard.svelte";
   import RowDialog from "../components/tables/RowDialog.svelte";
   import NewTableDialog from "../components/tables/NewTableDialog.svelte";
-  import { app, guard, say } from "../lib/app.svelte";
+  import { app, done, guard, say } from "../lib/app.svelte";
   import {
     addColumn, addRow, deleteColumn, deleteRow, deleteTable, detachTable, listColumns, listRows, listTables, restoreColumn,
     restoreRow, restoreTable, setCell, updateColumn, updateTable,
@@ -120,7 +120,7 @@
     return rowId ?? null;
   }
   async function removeRow(id: string) {
-    if (!(await guard(() => deleteRow(id)))) return;
+    if (!(await done(() => deleteRow(id)))) return;
     rows = rows.filter((r) => r.id !== id);
     if (openRowId === id) openRowId = null;
     app.tablesVersion++;
@@ -155,7 +155,7 @@
     return colId ?? null;
   }
   async function removeColumn(c: Column) {
-    if (!(await guard(() => deleteColumn(c.id)))) return;
+    if (!(await done(() => deleteColumn(c.id)))) return;
     columns = columns.filter((x) => x.id !== c.id);
     say(`Colonne « ${c.name} » supprimée.`, "ok", { label: "Annuler", run: () => guard(async () => { await restoreColumn(c.id); await loadMeta(); }) });
   }
@@ -183,7 +183,7 @@
   async function remove() {
     const t = table;
     menu = false;
-    if (!t || !(await guard(() => deleteTable(t.id)))) return;
+    if (!t || !(await done(() => deleteTable(t.id)))) return;
     await loadMeta();
     app.tablesVersion++;
     say(`« ${t.name} » supprimé.`, "ok", { label: "Annuler", run: () => guard(async () => { await restoreTable(t.id); currentId = t.id; await loadMeta(); app.tablesVersion++; }) });
@@ -191,7 +191,7 @@
   async function detach() {
     const t = table;
     menu = false;
-    if (!t || !(await guard(() => detachTable(t.id)))) return;
+    if (!t || !(await done(() => detachTable(t.id)))) return;
     await loadMeta();
     await loadRows();
     say("Le tableau ne suit plus sa source : tout est modifiable ici.", "ok");

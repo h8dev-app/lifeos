@@ -51,7 +51,7 @@
     <span class="slabel">Chercher, aller à, créer…</span>
     <span class="ui-kbd">Ctrl K</span>
   </button>
-  <span class="now"><b>{formatTime(clock.now)}</b> · {day}</span>
+  <span class="now"><b>{formatTime(clock.now)}</b><span class="day"> · {day}</span></span>
 </div>
 
 <style>
@@ -95,6 +95,11 @@
   @media (max-width: 1440px) {
     .search { width: auto; }
     .slabel { display: none; }
+  }
+  /* 11 tabs on a 1280 px screen: tighter tabs, the time without the day. */
+  @media (max-width: 1340px) {
+    nav button { padding: 0 9px; gap: 5px; }
+    .day { display: none; }
   }
   @media (max-width: 1180px) {
     .now { display: none; }

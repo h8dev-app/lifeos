@@ -56,6 +56,10 @@ export const app = $state({
   financeVersion: 0,
   /** Bumped when table rows change elsewhere (follow-ups block, goals). */
   tablesVersion: 0,
+  /** Bumped when goals change (home block, Projets › Objectifs). */
+  goalsVersion: 0,
+  /** Part of the Projets tab shown: the projects or the goals. */
+  projectsTab: "projects" as "projects" | "goals",
   /** Table (and row) to show when the Tableaux tab opens. */
   openTable: null as { tableId: string; rowId?: string } | null,
   /** Finance categories (names), for #autocompletion of /depense, /revenu. */
@@ -189,6 +193,11 @@ export async function guard<T>(action: () => Promise<T>): Promise<T | undefined>
     say(`Erreur : ${e}`, "error");
     return undefined;
   }
+}
+
+/** Like guard, for actions without a result: true when it worked. */
+export async function done(action: () => Promise<unknown>): Promise<boolean> {
+  return (await guard(async () => { await action(); return true; })) === true;
 }
 
 export async function reloadSettings() {

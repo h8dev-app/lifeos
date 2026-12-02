@@ -4,6 +4,8 @@
   import HabitsBlock from "./home/HabitsBlock.svelte";
   import BudgetBlock from "./home/BudgetBlock.svelte";
   import MusicBlock from "./home/MusicBlock.svelte";
+  import FollowupsBlock from "./home/FollowupsBlock.svelte";
+  import GoalsBlock from "./home/GoalsBlock.svelte";
   import { clock, useClock } from "../lib/now.svelte";
   import { onMount } from "svelte";
   import { marked } from "marked";
@@ -228,6 +230,10 @@
   <BudgetBlock />
 {:else if block.type === "music"}
   <MusicBlock />
+{:else if block.type === "followups"}
+  <FollowupsBlock />
+{:else if block.type === "goals"}
+  <GoalsBlock />
 {:else if block.type === "agenda"}
   <AgendaToday range={str("range") || "today"} bare />
 {:else if block.type === "tasks"}

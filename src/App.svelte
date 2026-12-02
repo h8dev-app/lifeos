@@ -48,6 +48,7 @@
   import { parseTabs } from "./lib/ui/tabs";
   import { matchTitle, resolveHabitCommand } from "./lib/habits/habits";
   import { checkAgendaHabits } from "./lib/habits/checkins";
+  import { checkFollowups } from "./lib/tables/followups";
   import Habits from "./views/Habits.svelte";
   import Tables from "./views/Tables.svelte";
   import type { PaletteAction } from "./lib/commands/palette";
@@ -407,6 +408,7 @@
     const remindTick = () => {
       checkReminders(app.settings.notifyStyle).catch((e) => console.error("reminders", e));
       checkAgendaHabits(app.settings.notifyStyle).catch((e) => console.error("habits", e));
+      checkFollowups(app.settings.notifyStyle).catch((e) => console.error("followups", e));
       dailyBackup();
     };
     remindTick();

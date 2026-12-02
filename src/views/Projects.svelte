@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GoalsPanel from "../components/goals/GoalsPanel.svelte";
   import { onMount, untrack } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Icon from "../components/Icon.svelte";
@@ -391,15 +392,23 @@
   <!-- ------------------------------------------------------------ list -->
   <section class="list">
     <div class="toolbar glass">
-      <span class="ui-seg" role="group" aria-label="Filtre">
-        <button aria-pressed={filter === "active"} onclick={() => (filter = "active")}>En cours <span class="n">{app.projects.filter((p) => p.status !== "done").length}</span></button>
-        <button aria-pressed={filter === "done"} onclick={() => (filter = "done")}>Finis <span class="n">{app.projects.filter((p) => p.status === "done").length}</span></button>
+      <span class="ui-seg" role="tablist" aria-label="Projets ou objectifs">
+        <button role="tab" aria-selected={app.projectsTab === "projects"} onclick={() => (app.projectsTab = "projects")}><Icon name="briefcase" size={14} /> Projets</button>
+        <button role="tab" aria-selected={app.projectsTab === "goals"} onclick={() => (app.projectsTab = "goals")}><Icon name="goal" size={14} /> Objectifs</button>
       </span>
-      <span class="grow"></span>
-      <button class="ui-btn primary" onclick={() => (projectDialog = { project: null })}><Icon name="plus" size={15} /> Nouveau projet</button>
+      {#if app.projectsTab === "projects"}
+        <span class="ui-seg" role="group" aria-label="Filtre">
+          <button aria-pressed={filter === "active"} onclick={() => (filter = "active")}>En cours <span class="n">{app.projects.filter((p) => p.status !== "done").length}</span></button>
+          <button aria-pressed={filter === "done"} onclick={() => (filter = "done")}>Finis <span class="n">{app.projects.filter((p) => p.status === "done").length}</span></button>
+        </span>
+        <span class="grow"></span>
+        <button class="ui-btn primary" onclick={() => (projectDialog = { project: null })}><Icon name="plus" size={15} /> Nouveau projet</button>
+      {/if}
     </div>
 
-    {#if shown.length === 0}
+    {#if app.projectsTab === "goals"}
+      <GoalsPanel />
+    {:else if shown.length === 0}
       <div class="empty glass">
         <Icon name="briefcase" size={28} />
         <p>{filter === "done" ? "Aucun projet fini pour l'instant." : "Aucun projet. Crée-en un, ou tape /projet LifeOS."}</p>
