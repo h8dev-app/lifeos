@@ -8,6 +8,7 @@
   import Monthly from "../components/finance/Monthly.svelte";
   import Stats from "../components/finance/Stats.svelte";
   import Categories from "../components/finance/Categories.svelte";
+  import Pro from "../components/finance/Pro.svelte";
   import { app, guard } from "../lib/app.svelte";
   import { listFinCategories, listRecurring, listTxns } from "../lib/db/finance";
   import { addMonths, monthItems, monthLabel, monthOf, type FinCategory, type Recurring, type Txn, type TxnKind } from "../lib/finance/finance";
@@ -16,13 +17,14 @@
 
   // Finance: incomes, expenses, transfers, monthly items, categories and
   // budgets, with statistics over time. Amounts stay on this computer.
-  type Tab = "overview" | "ops" | "monthly" | "stats" | "categories";
+  type Tab = "overview" | "ops" | "monthly" | "stats" | "categories" | "pro";
   const TABS: { id: Tab; label: string; icon: IconName }[] = [
     { id: "overview", label: "Aperçu", icon: "layout-dashboard" },
     { id: "ops", label: "Opérations", icon: "list" },
     { id: "monthly", label: "Mensuel", icon: "repeat" },
     { id: "stats", label: "Statistiques", icon: "chart-column" },
     { id: "categories", label: "Catégories", icon: "tag" },
+    { id: "pro", label: "Pro", icon: "briefcase" },
   ];
   const KEY = "lifeos.finance.tab";
   const savedTab = (): Tab => {
@@ -30,6 +32,10 @@
   };
 
   let tab = $state<Tab>(savedTab());
+  // A tab asked from elsewhere (client form → Pro).
+  $effect(() => {
+    if (app.financeTab && TABS.some((t) => t.id === app.financeTab)) { tab = app.financeTab as Tab; app.financeTab = null; }
+  });
   $effect(() => { try { localStorage.setItem(KEY, tab); } catch { /* private storage */ } });
   const today = todayOf();
   const thisMonth = monthOf(today);
@@ -81,7 +87,7 @@
       {/each}
     </nav>
     <span class="grow"></span>
-    {#if tab !== "categories"}
+    {#if tab !== "categories" && tab !== "pro"}
       <div class="month">
         {#if month !== thisMonth}<button class="ui-btn sm" onclick={() => (month = thisMonth)}>Ce mois</button>{/if}
         <button class="ui-btn icon" aria-label="Mois précédent" onclick={() => (month = addMonths(month, -1))}><Icon name="chevron-left" size={16} /></button>
@@ -89,7 +95,7 @@
         <button class="ui-btn icon" aria-label="Mois suivant" onclick={() => (month = addMonths(month, 1))}><Icon name="chevron-right" size={16} /></button>
       </div>
     {/if}
-    <button class="ui-btn primary" onclick={() => (txnDialog = { txn: null, kind: "expense" })}><Icon name="plus" size={15} /> Opération</button>
+    {#if tab !== "pro"}<button class="ui-btn primary" onclick={() => (txnDialog = { txn: null, kind: "expense" })}><Icon name="plus" size={15} /> Opération</button>{/if}
   </div>
 
   <div class="body">
@@ -108,6 +114,8 @@
             <Monthly {recurring} {categories} {month} onedit={(r) => (recDialog = { item: r, kind: r.kind })} onadd={(k) => (recDialog = { item: null, kind: k })} />
           {:else if tab === "stats"}
             <Stats {month} {txns} {recurring} {categories} {today} />
+          {:else if tab === "pro"}
+            <Pro />
           {:else}
             <Categories {categories} {txns} items={monthItems(thisMonth, txns, recurring, today)} onchanged={load} />
           {/if}

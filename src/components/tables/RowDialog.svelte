@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { app } from "../../lib/app.svelte";
+  import { listDocs } from "../../lib/db/pro";
+  import { formatEuros } from "../../lib/finance/finance";
+  import { STATUS, type ProDoc } from "../../lib/pro/pro";
   import LinksBox from "../links/LinksBox.svelte";
   import Icon from "../Icon.svelte";
   import Select from "../Select.svelte";
@@ -19,6 +23,20 @@
   } = $props();
 
   const shownValue = (c: Column) => editText(c.type, row.cells[c.id] ?? "");
+
+  // Quotes and invoices of this client (Finance › Pro).
+  let docs = $state<ProDoc[]>([]);
+  $effect(() => {
+    void app.financeVersion;
+    const id = row.id;
+    listDocs().then((l) => (docs = l.filter((d) => d.rowId === id))).catch(() => {});
+  });
+  function newDoc(kind: "quote" | "invoice", existing?: ProDoc) {
+    app.openDoc = existing ? { kind, docId: existing.id } : { kind, start: { kind, client: rowTitle(row, columns), rowId: row.id } };
+    app.financeTab = "pro";
+    app.view = "finance";
+    onclose();
+  }
   function save(c: Column, raw: string) {
     if (raw !== shownValue(c)) onset(row, c, raw);
   }
@@ -36,6 +54,16 @@
     </header>
     {#if row.missing}<p class="miss">Cette ligne n'est plus dans la source. Elle reste ici avec ce que tu y as noté.</p>{/if}
     <div class="lk"><LinksBox self={{ kind: "row", id: row.id }} onnavigate={onclose} /></div>
+    <div class="docs">
+      <span class="dl"><Icon name="wallet" size={13} /> Devis & factures</span>
+      {#each docs as d (d.id)}
+        <button type="button" class="doc" onclick={() => newDoc(d.kind, d)} title="Ouvrir dans Finance › Pro">
+          <span class="num">{d.number}</span> {formatEuros(d.amountCents, true)} <span class="ui-badge {STATUS[d.status].tone}">{STATUS[d.status].label}</span>
+        </button>
+      {/each}
+      <button type="button" class="add" onclick={() => newDoc("quote")}><Icon name="plus" size={12} /> Devis</button>
+      <button type="button" class="add" onclick={() => newDoc("invoice")}><Icon name="plus" size={12} /> Facture</button>
+    </div>
     <div class="fields">
       {#each columns as c (c.id)}
         <div class="field" class:wide={c.type === "longtext"}>
@@ -96,7 +124,13 @@
   .chk input { accent-color: var(--accent); width: 16px; height: 16px; }
   .date { display: flex; gap: 4px; align-items: center; }
   .date input { flex: 1; }
-  .lk { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .lk { margin: 0 0 8px; }
+  .docs { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .dl { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; font-size: var(--fs-xs); color: var(--text-muted); }
+  .doc { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+  .doc .num { font-family: var(--mono); color: var(--text-2); }
+  .add { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--r-pill); border: 1px dashed var(--border); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+  .add:hover { color: var(--text); border-color: var(--accent); }
   .actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
   .grow { flex: 1; }
   .danger { color: var(--error); }

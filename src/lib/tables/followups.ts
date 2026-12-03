@@ -6,6 +6,9 @@ import { listColumns, listRows, listTables } from "../db/tables";
 import { today } from "../dates";
 import { notify } from "../notify";
 import { dueFollowups, type Followup } from "./tables";
+import { listDocs } from "../db/pro";
+import { proReminders, type DeclareMode } from "../pro/pro";
+import { app } from "../app.svelte";
 
 /** Title and text of the morning notification. Pure, tested. */
 export function followupMessage(due: Pick<Followup, "title" | "overdue">[]): { title: string; body: string } {
@@ -39,8 +42,19 @@ export async function checkFollowups(style = "island"): Promise<void> {
     } catch {
       // Ignored (see above).
     }
-    if (!due.length) return;
-    await notify({ ...followupMessage(due), icon: "bell", view: "dashboard" }, style);
+    if (due.length) await notify({ ...followupMessage(due), icon: "bell", view: "dashboard" }, style);
+    // Pro: late invoices, URSSAF / CFE deadlines within 3 days (each once).
+    const s = app.settings;
+    for (const r of proReminders(await listDocs(), t, s.proDeclare as DeclareMode, s.proCfe, s.proRate)) {
+      const key = `lifeos.pro.${r.key}`;
+      try {
+        if (localStorage.getItem(key)) continue;
+        localStorage.setItem(key, "1");
+      } catch {
+        // No storage: reminded again tomorrow at worst.
+      }
+      await notify({ title: r.title, body: r.body, icon: "wallet", view: "finance" }, style);
+    }
   } finally {
     running = false;
   }

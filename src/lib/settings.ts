@@ -31,6 +31,14 @@ export interface Settings {
   sceneDim: number;
   /** Automatic weekly review with Anthropic/OpenAI: the week's figures may be sent (explicit consent). */
   reviewCloudConsent: boolean;
+  /** Micro-entreprise: contribution rate in % (0 = not set). */
+  proRate: number;
+  /** Turnover ceiling in euros (editable: it changes over the years). */
+  proCeiling: number;
+  /** URSSAF declarations: "mensuel", "trimestriel" or "off". */
+  proDeclare: string;
+  /** Remind the CFE (15 December). */
+  proCfe: boolean;
   /** Reminders: "island" (top of every screen, app theme) or "system" (GNOME notifications). */
   notifyStyle: string;
   /** Panel opacity, 0 (see-through) to 1 (opaque). */
@@ -55,6 +63,10 @@ export const DEFAULT_SETTINGS: Settings = {
   sceneDim: 0.15,
   notifyStyle: "island",
   reviewCloudConsent: false,
+  proRate: 0,
+  proCeiling: 77700,
+  proDeclare: "off",
+  proCfe: false,
   panelOpacity: 0.94,
   glassBlur: 0,
 };

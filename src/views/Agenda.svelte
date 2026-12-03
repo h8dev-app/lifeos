@@ -22,6 +22,8 @@
   import { priorityOf } from "../lib/tasks/board";
   import { listColumns, listRows, listTables } from "../lib/db/tables";
   import { dueFollowups, type Followup } from "../lib/tables/tables";
+  import { listDocs } from "../lib/db/pro";
+  import { deadlines, type DeclareMode, type ProDoc } from "../lib/pro/pro";
 
   const HOUR_PX = 48;
   const DAY_NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -34,6 +36,7 @@
   let notes = $state<{ id: string; title: string | null; day: string }[]>([]);
   let entries = $state<RecentEntry[]>([]);
   let follows = $state<Followup[]>([]);
+  let proDue = $state<{ k: string; day: string; label: string; doc?: ProDoc }[]>([]);
   let dialog = $state<{ event: AgendaEvent | null; initial: { kind: EventKind; day: string; start: number | null; end: number | null } } | null>(null);
   let dropDay = $state<string | null>(null);
   let now = $state(new Date());
@@ -65,6 +68,14 @@
       guard(() => listEntriesBetween(fromIso, toIso)),
       guard(() => Promise.all([listTables(), listColumns(), listRows()])),
     ]);
+    // Invoices due and declaration deadlines (Finance › Pro).
+    const docs = (await guard(listDocs)) ?? [];
+    const s = app.settings;
+    proDue = [
+      ...docs.filter((d) => d.kind === "invoice" && d.status === "sent" && d.dueOn && d.dueOn >= from && d.dueOn <= to)
+        .map((d) => ({ k: d.id, day: d.dueOn!, label: `${d.number} à encaisser${d.client ? ` · ${d.client}` : ""}`, doc: d })),
+      ...deadlines(from, s.proDeclare as DeclareMode, s.proCfe, 6).filter((d) => d.due <= to).map((d) => ({ k: d.label, day: d.due, label: d.label })),
+    ];
     // Follow-ups of the tables (Prochaine relance) on their day.
     follows = tb ? dueFollowups(tb[0], tb[1], tb[2], today(), to).filter((f) => f.date >= from) : [];
     events = ev ?? [];
@@ -74,7 +85,7 @@
   }
 
   // Reload when the range changes or when data changes elsewhere.
-  $effect(() => { range; app.tasks; app.recent; app.agendaVersion; app.tablesVersion; load(); });
+  $effect(() => { range; app.tasks; app.recent; app.agendaVersion; app.tablesVersion; app.financeVersion; load(); });
 
   onMount(() => {
     const timer = setInterval(() => (now = new Date()), 60_000);
@@ -103,6 +114,12 @@
   const tasksOf = (day: string) => tasks.filter((x) => x.due_date === day);
   const notesOf = (day: string) => notes.filter((n) => n.day === day);
   const followsOf = (day: string) => follows.filter((f) => f.date === day);
+  const proOf = (day: string) => proDue.filter((p) => p.day === day);
+  function openPro(p: { doc?: ProDoc }) {
+    if (p.doc) app.openDoc = { kind: p.doc.kind, docId: p.doc.id };
+    app.financeTab = "pro";
+    app.view = "finance";
+  }
   function openFollow(f: Followup) {
     app.openTable = { tableId: f.table.id, rowId: f.row.id };
     app.view = "tables";
@@ -287,6 +304,9 @@
                   <Icon name="bell" size={12} /> <span>Relancer {f.title}</span>
                 </button>
               {/each}
+              {#each proOf(d) as p (p.k)}
+                <button class="chip pro" onclick={() => openPro(p)} title="Finance › Pro"><Icon name="wallet" size={12} /> <span>{p.label}</span></button>
+              {/each}
               {#each notesOf(d) as n (n.id)}
                 <button class="chip note" onclick={() => openNoteById(n.id)} title="Note modifiée ce jour"><Icon name="file-text" size={12} /> <span>{n.title ?? "Sans titre"}</span></button>
               {/each}
@@ -345,6 +365,7 @@
             ...timedOf(d).map((e) => ({ k: e.id, icon: null, label: `${formatMinutes(minutesOf(e.startAt!))} ${e.title}` })),
             ...tasksOf(d).map((x) => ({ k: x.id, icon: (x.status === "done" ? "square-check" : "square") as IconName, label: x.title })),
             ...followsOf(d).map((f) => ({ k: `f-${f.row.id}`, icon: "bell" as IconName, label: `Relancer ${f.title}` })),
+            ...proOf(d).map((p) => ({ k: `p-${p.k}`, icon: "wallet" as IconName, label: p.label })),
           ]}
           {@const extra = notesOf(d).length + entriesOf(d).length}
           <button class="cell" class:other={d.slice(0, 7) !== anchor.slice(0, 7)} class:today={d === t}
@@ -400,6 +421,7 @@
   .chip.task.done span { text-decoration: line-through; color: var(--text-muted); }
   .chip.note { color: var(--text-muted); }
   .chip.follow { border-color: var(--warn); }
+  .chip.pro { border-color: var(--ok); }
   .chip.follow.late { border-color: var(--error); }
   .chip.entry { color: var(--text-muted); cursor: default; }
   .hours { flex: 1; overflow: auto; min-height: 0; }

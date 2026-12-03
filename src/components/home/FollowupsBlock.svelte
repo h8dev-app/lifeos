@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { listDocs } from "../../lib/db/pro";
+  import { daysLate, isLate, type ProDoc } from "../../lib/pro/pro";
+  import { formatEuros } from "../../lib/finance/finance";
   import Icon from "../Icon.svelte";
   import { app, done, guard, say } from "../../lib/app.svelte";
   import { listColumns, listRows, listTables, setCell } from "../../lib/db/tables";
@@ -9,12 +12,20 @@
   // Follow-ups of the tables (Prochaine relance): late, today, this week.
   // "+2 j" / "+1 sem." move the date, "Fait" clears it; a click opens the row.
   let data = $state<{ tables: DataTable[]; columns: Column[]; rows: Row[] } | null>(null);
+  let lateDocs = $state<ProDoc[]>([]);
   $effect(() => {
     void app.tablesVersion;
-    guard(() => Promise.all([listTables(), listColumns(), listRows()])).then((r) => {
+    void app.financeVersion;
+    guard(() => Promise.all([listTables(), listColumns(), listRows(), listDocs()])).then((r) => {
       if (r) data = { tables: r[0], columns: r[1], rows: r[2] };
+      if (r) lateDocs = r[3].filter((d) => isLate(d, clock.today));
     });
   });
+  function openDoc(d: ProDoc) {
+    app.openDoc = { kind: d.kind, docId: d.id };
+    app.financeTab = "pro";
+    app.view = "finance";
+  }
   const list = $derived(data ? dueFollowups(data.tables, data.columns, data.rows, clock.today, addDays(clock.today, 7)) : []);
   const hasFollowupColumn = $derived(!!data?.columns.some((c) => c.followup));
   const groups = $derived([
@@ -42,8 +53,23 @@
   const when = (d: string) => (d === clock.today ? "aujourd'hui" : d === addDays(clock.today, 1) ? "demain" : formatCell("date", d, clock.today));
 </script>
 
+{#if lateDocs.length}
+  <p class="group late"><span>Factures impayées</span><span>{lateDocs.length}</span></p>
+  <ul>
+    {#each lateDocs as d (d.id)}
+      <li>
+        <button type="button" class="main" onclick={() => openDoc(d)} title="Ouvrir dans Finance › Pro">
+          <b>{d.client || d.number}</b>
+          <small>{d.number} · {formatEuros(d.amountCents, true)} · en retard de {daysLate(d.dueOn!, clock.today)} j</small>
+        </button>
+      </li>
+    {/each}
+  </ul>
+{/if}
 {#if !data}
   <p class="muted">…</p>
+{:else if !list.length && lateDocs.length}
+  <span></span>
 {:else if !list.length}
   <p class="ui-empty">
     <b>{hasFollowupColumn ? "Aucune relance cette semaine" : "Aucune relance"}</b>
