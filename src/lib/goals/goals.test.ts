@@ -26,6 +26,15 @@ describe("goalPace", () => {
     expect(goalPace(g, 10, "2026-12-08")).toMatchObject({ pct: 100, status: "done" });
     expect(goalPace(g, 4, "2026-12-12")).toMatchObject({ status: "missed", daysLeft: -2 });
   });
+  it("is not late for a small target before a whole unit is due", () => {
+    const one = goal({ startDay: "2026-12-02", dueDay: "2027-01-01", target: 1 });
+    expect(goalPace(one, 0, "2026-12-03").status).toBe("ontrack");
+    expect(goalPace(one, 0, "2026-12-31").status).toBe("ontrack");
+    expect(goalPace(one, 0, "2027-01-01").status).toBe("behind");
+    // First days of a period: never late.
+    expect(goalPace(goal({ period: "month", target: 2000 }), 0, "2026-12-03").status).toBe("ontrack");
+    expect(goalPace(goal({ period: "month", target: 2000 }), 0, "2026-12-10").status).toBe("behind");
+  });
   it("has no pace without an end", () => {
     expect(goalPace(goal({ target: 10 }), 4, "2026-12-03")).toEqual({ pct: 40, status: "open", expected: null, daysLeft: null });
   });

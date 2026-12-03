@@ -86,8 +86,13 @@ export function goalPace(g: Pick<LifeGoal, "period" | "startDay" | "dueDay" | "t
   const total = daysBetween(from, to) + 1;
   const elapsed = Math.min(total, Math.max(0, daysBetween(from, today) + 1));
   const expected = (g.target * elapsed) / total;
-  const ratio = expected > 0 ? value / expected : 1;
-  return { pct, status: ratio >= 1 ? "ahead" : ratio >= 0.75 ? "ontrack" : "behind", expected, daysLeft };
+  if (value >= expected) return { pct, status: "ahead", expected, daysLeft };
+  // Late only when a whole unit is missing (1 client in a month is not late
+  // on day 2), never in the first days, and not when close to the pace.
+  const early = elapsed / total < 0.15;
+  const wholeMissing = Math.floor(expected + 1e-9) - value >= 1;
+  const close = value / expected >= 0.75;
+  return { pct, status: early || !wholeMissing || close ? "ontrack" : "behind", expected, daysLeft };
 }
 
 export const STATUS_LABELS: Record<PaceStatus, string> = {
