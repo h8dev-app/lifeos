@@ -6,7 +6,7 @@
  */
 import type { IconName } from "../ui/iconNames";
 
-export type LinkKind = "task" | "row" | "goal" | "project" | "note" | "event" | "habit";
+export type LinkKind = "table" | "task" | "row" | "goal" | "project" | "note" | "event" | "habit";
 
 export interface LinkRef {
   kind: LinkKind;
@@ -19,13 +19,14 @@ export interface LinkItem extends LinkRef {
   /** Table name, folder, date… */
   hint: string;
   done?: boolean;
-  /** Row: its table. */
+  /** Row: its table (a table: itself). */
   tableId?: string;
   /** Event: its day. */
   day?: string;
 }
 
 export const KINDS: Record<LinkKind, { label: string; icon: IconName }> = {
+  table: { label: "Tableau", icon: "table" },
   row: { label: "Fiche", icon: "sheet" },
   task: { label: "Tâche", icon: "square-check" },
   goal: { label: "Objectif", icon: "goal" },
@@ -35,7 +36,7 @@ export const KINDS: Record<LinkKind, { label: string; icon: IconName }> = {
   habit: { label: "Habitude", icon: "flame" },
 };
 
-export const KIND_ORDER: LinkKind[] = ["row", "task", "goal", "project", "event", "note", "habit"];
+export const KIND_ORDER: LinkKind[] = ["table", "row", "task", "goal", "project", "event", "note", "habit"];
 
 export const refKey = (r: LinkRef) => `${r.kind}:${r.id}`;
 export const sameRef = (a: LinkRef, b: LinkRef) => a.kind === b.kind && a.id === b.id;

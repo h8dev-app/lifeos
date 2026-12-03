@@ -107,7 +107,7 @@
   let others = $state<LinkItem[]>([]);
   $effect(() => {
     if (!palMode) return;
-    linkIndex().then((l) => { others = l.filter((i) => i.kind === "row" || i.kind === "goal"); }).catch(() => {});
+    linkIndex().then((l) => { others = l.filter((i) => i.kind === "table" || i.kind === "row" || i.kind === "goal"); }).catch(() => {});
   });
   const palItems = $derived<PaletteItem[]>(palMode ? paletteItems(value, {
     views: parseTabs(app.settings.tabs).map((v) => ALL_TABS.find((t) => t.view === v)!).map((t) => ({ view: t.view, label: t.label, icon: t.icon })),

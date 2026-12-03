@@ -78,7 +78,7 @@ export function paletteItems(query: string, data: PaletteData): PaletteItem[] {
   out.push(...data.events.filter((e) => matches(e.title, q)).slice(0, 3)
     .map((e) => ({ id: `e-${e.id}`, group: "Agenda", icon: "calendar" as IconName, label: e.title, hint: e.when, action: { kind: "agenda", day: e.day } as PaletteAction })));
   out.push(...(data.others ?? []).filter((i) => matches(`${i.title} ${i.hint}`, q)).slice(0, 5)
-    .map((i) => ({ id: `o-${i.kind}-${i.id}`, group: i.kind === "row" ? "Tableaux" : "Objectifs", icon: KINDS[i.kind].icon, label: i.title, hint: i.hint || undefined, action: { kind: "open", item: i } as PaletteAction })));
+    .map((i) => ({ id: `o-${i.kind}-${i.id}`, group: i.kind === "goal" ? "Objectifs" : "Tableaux", icon: KINDS[i.kind].icon, label: i.title, hint: i.hint || undefined, action: { kind: "open", item: i } as PaletteAction })));
   out.push({ id: "c-from-text", group: "Créer", icon: "plus", label: `Tâche « ${q} »`, hint: "/tache", action: { kind: "fill", text: `/tache ${q}` } });
   out.push({ id: "ai", group: "IA", icon: "sparkles", label: `Noter avec l'IA : « ${q} »`, hint: "Entrée", action: { kind: "ai", text: q } });
   // Nothing found: the AI entry first (the bar used to send free text to it).

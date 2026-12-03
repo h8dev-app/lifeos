@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinksBox from "../components/links/LinksBox.svelte";
   import { focusOnMount } from "../lib/ui/focus";
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
@@ -272,6 +273,7 @@
           {/if}
         </div>
       </header>
+      <div class="tlinks"><LinksBox self={{ kind: "table", id: table.id }} /></div>
       <div class="bar">
         <label class="search"><Icon name="search" size={14} /><input bind:value={query} placeholder="Chercher dans le tableau" aria-label="Chercher" /></label>
         {#if table.view === "board" && cols.filter((c) => c.type === "choice").length > 1}
@@ -348,6 +350,7 @@
   .menu button:hover { background: var(--accent-soft); }
   .menu .danger { color: var(--error); }
   .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tlinks { margin-top: -2px; }
   .search {
     display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 32px; border-radius: var(--r-pill); border: 1px solid var(--border);
     background: var(--surface); color: var(--text-muted); width: 260px; max-width: 100%;

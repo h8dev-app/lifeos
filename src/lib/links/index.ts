@@ -25,6 +25,10 @@ async function build(): Promise<LinkItem[]> {
   ]);
   const goalName = new Map(goals.map((g) => [g.id, g.name]));
   return [
+    ...tables.map((t) => {
+      const n = rows.filter((r) => r.tableId === t.id).length;
+      return { kind: "table" as const, id: t.id, title: t.name, hint: `${n} ligne${n > 1 ? "s" : ""}`, tableId: t.id };
+    }),
     ...rows.map((r) => {
       const table = tables.find((x) => x.id === r.tableId);
       return { kind: "row" as const, id: r.id, title: rowTitle(r, columns.filter((c) => c.tableId === r.tableId)), hint: table?.name ?? "", tableId: r.tableId, done: r.missing };
