@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { notify } from "./lib/notify";
+  import { isMonthArgs, monthFileName, monthFromArgs, monthName } from "./lib/review/month";
+  import { autoMonthIfDue, generateMonthReview } from "./lib/review/generateMonth";
   import JournalDialog from "./components/home/JournalDialog.svelte";
   import { saveJournal } from "./lib/db/journal";
   import { ENERGY_LABELS } from "./lib/journal/journal";
@@ -330,6 +333,7 @@
 
   /** `/bilan` (this week) or `/bilan -1` (last week): generate and open the note. */
   async function handleReview(args: string): Promise<boolean> {
+    if (isMonthArgs(args)) return handleMonthReview(args);
     const week = weekFromArgs(args);
     if (!week) { say("Usage : /bilan (cette semaine) ou /bilan -1 (semaine dernière).", "error"); return false; }
     if (reviewBusy) return false;
@@ -338,6 +342,22 @@
     try {
       const existed = await noteFileExists(reviewFileName(week));
       openReview(await generateReview(week), `Bilan semaine ${week.number} enregistré dans Notes${existed ? " (l'ancienne version est dans la corbeille des notes)" : ""}.`);
+      return true;
+    } finally {
+      reviewBusy = false;
+    }
+  }
+
+  /** `/bilan mois` (this month so far), `/bilan mois -1`, `/bilan novembre`. */
+  async function handleMonthReview(args: string): Promise<boolean> {
+    const m = monthFromArgs(args);
+    if (!m) { say("Usage : /bilan mois, /bilan mois -1 ou /bilan novembre.", "error"); return false; }
+    if (reviewBusy) return false;
+    reviewBusy = true;
+    say(`Bilan de ${monthName(m)} en cours de rédaction…`);
+    try {
+      const existed = await noteFileExists(monthFileName(m));
+      openReview(await generateMonthReview(m), `Bilan de ${monthName(m)} enregistré dans Notes${existed ? " (l'ancienne version est dans la corbeille des notes)" : ""}.`);
       return true;
     } finally {
       reviewBusy = false;
@@ -363,6 +383,11 @@
       const key = parseTabs(app.settings.tabs).indexOf("notes") + 1;
       const where = key > 0 && key < 10 ? `Notes, Ctrl+${key}` : "Notes";
       if (r) say(r.ai ? `Ton bilan de la semaine dernière est prêt (${where}).` : `Bilan de la semaine dernière créé sans texte IA (${r.reason}).`, r.ai ? "ok" : "info");
+      // The first days of a month: last month's review too.
+      const mr = await autoMonthIfDue();
+      if (mr) {
+        await notify({ title: "Ton bilan du mois est prêt", body: mr.ai ? "Argent, heures, objectifs, énergie : dans Notes › Bilans." : "Les chiffres sont dans Notes › Bilans (sans texte IA).", icon: "chart-column", view: "notes" }, app.settings.notifyStyle);
+      }
     } catch (e) {
       console.error("auto review", e);
     } finally {

@@ -164,10 +164,13 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
   },
   {
     name: "bilan", group: "Outils", icon: "chart-column", bare: true,
-    summary: "Bilan IA de la semaine (enregistré dans Notes)",
-    syntax: "/bilan [-1]",
-    params: [{ token: "[-1]", desc: "-1 = semaine dernière (sinon semaine en cours)" }],
-    examples: ["/bilan", "/bilan -1"],
+    summary: "Bilan IA de la semaine ou du mois (enregistré dans Notes)",
+    syntax: "/bilan [-1] · /bilan mois [-1 | novembre]",
+    params: [
+      { token: "[-1]", desc: "-1 = semaine dernière (sinon semaine en cours)" },
+      { token: "mois", desc: "bilan du mois : argent, factures, heures, taux horaire, objectifs, habitudes, journal" },
+    ],
+    examples: ["/bilan", "/bilan -1", "/bilan mois", "/bilan mois -1", "/bilan novembre"],
   },
   {
     name: "claude", group: "Outils", icon: "square-terminal", bare: true,
