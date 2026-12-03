@@ -17,8 +17,21 @@ async function systemNotify(n: Omit<IslandNote, "id">): Promise<void> {
   if (allowed) sendNotification({ title: n.title, body: [n.when, n.body].filter(Boolean).join(" · ") });
 }
 
-/** Show a notification in the chosen style ("island" or "system"). */
-export async function notify(n: Omit<IslandNote, "id">, style: string = "island"): Promise<void> {
+/** While a work session asks for quiet, notifications wait here. */
+export const quiet = { on: false, held: [] as { n: Omit<IslandNote, "id">; style: string }[] };
+
+/** Show the notifications held during a work session. */
+export async function releaseHeld(): Promise<void> {
+  const list = quiet.held.splice(0);
+  for (const h of list) await notify(h.n, h.style);
+}
+
+/** Show a notification in the chosen style ("island" or "system"); held during a quiet work session unless `force`. */
+export async function notify(n: Omit<IslandNote, "id">, style: string = "island", force = false): Promise<void> {
+  if (quiet.on && !force) {
+    quiet.held.push({ n, style });
+    return;
+  }
   if (style !== "system") {
     try {
       await invoke("island_notify", { note: { id: crypto.randomUUID(), ...n } });

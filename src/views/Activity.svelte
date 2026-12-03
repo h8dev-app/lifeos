@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SessionsCard from "../components/work/SessionsCard.svelte";
   import Icon from "../components/Icon.svelte";
   import CategoryIcon from "../components/CategoryIcon.svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
@@ -62,6 +63,7 @@
   {/if}
 
   <div class="grid">
+    <div class="card glass scrolls"><SessionsCard /></div>
     <div class="card glass scrolls">
       <h3>Temps actif {#if aw?.ok}<span class="accent">{formatSeconds(total)}</span>{/if}</h3>
       {#if aw?.ok && !aw.hasAfk}<p class="muted small">Pas de détection d'inactivité : tout le temps de fenêtre est compté.</p>{/if}

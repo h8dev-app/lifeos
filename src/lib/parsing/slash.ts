@@ -17,6 +17,7 @@ import { isBareNumber, parseDistance, parseDuration, parseMoney, parseNumber } f
 
 export const BUILTINS = [
   "tache", "note", "claude", "cat", "bilan", "rdv", "memo", "help", "aide", "projet", "projets", "depense", "revenu", "virement",
+  "focus", "seance", "idee", "intention", "victoire", "energie",
 ] as const;
 export type Builtin = (typeof BUILTINS)[number];
 

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { openItem } from "./lib/links/open";
+  import { focus, initFocus, startFocus } from "./lib/work/focus.svelte";
+  import FocusDialog from "./components/work/FocusDialog.svelte";
   import { onMount } from "svelte";
   import CommandBar from "./components/CommandBar.svelte";
   import CategoryChips from "./components/CategoryChips.svelte";
@@ -105,6 +107,8 @@
             case "revenu": return handleMoney(r.args, "income");
             case "virement": return handleMoney(r.args, "transfer");
             case "memo": return handleEvent(r.args, "memo");
+            case "focus":
+            case "seance": return handleFocus(r.args);
             case "help":
             case "aide":
               app.help = r.args.trim().replace(/^\//, "");
@@ -119,6 +123,18 @@
       }
     });
     return ok ?? false;
+  }
+
+  /** `/focus` (dialog), `/focus 50 Maquette Dupont`: a work session. */
+  async function handleFocus(args: string): Promise<boolean> {
+    const a = args.trim();
+    if (!a) { focus.dialog = true; return true; }
+    const m = a.match(/^(\d{1,3})\s*(?:min)?\s*(.*)$/i);
+    const minutes = m ? Math.min(240, Number(m[1])) : 50;
+    const label = m ? m[2] : a;
+    await startFocus({ item: null, label, minutes, quiet: true, music: false });
+    say(`Séance de ${minutes} min : ${label || "c'est parti"}.`, "ok");
+    return true;
   }
 
   /** `/depense 12,50 courses #Alimentation @hier`, `/revenu …`, `/virement 200 Livret A`. */
@@ -400,6 +416,7 @@
 
   onMount(() => {
     bar.focus();
+    initFocus().catch((e) => console.error("focus", e));
     // Settings first (GitHub username), then a first sync, then every 10 min.
     const settingsReady = reloadSettings().catch((e) => say(`Réglages illisibles : ${e}`, "error"));
     settingsReady.then(runGithubSync);
@@ -455,6 +472,9 @@
 
 <svelte:window onkeydown={onKeydown} onkeyup={onKeyup} onblur={() => (app.showKeys = false)} />
 
+{#if focus.dialog}
+  <FocusDialog onclose={() => (focus.dialog = false)} />
+{/if}
 {#if app.quickEntry !== undefined}
   <QuickEntry categoryId={app.quickEntry} onclose={() => (app.quickEntry = undefined)} />
 {/if}

@@ -5,6 +5,8 @@
   import { ALL_TABS, parseTabs } from "../lib/ui/tabs";
   import { clock, useClock } from "../lib/now.svelte";
   import { formatTime } from "../lib/clock";
+  import { focus } from "../lib/work/focus.svelte";
+  import FocusPill from "./work/FocusPill.svelte";
 
   // Top bar: the tabs on the left (holding Ctrl shows their Ctrl+N key), the
   // Ctrl+K palette button and the time on the right.
@@ -51,7 +53,11 @@
     <span class="slabel">Chercher, aller à, créer…</span>
     <span class="ui-kbd">Ctrl K</span>
   </button>
-  <span class="now"><b>{formatTime(clock.now)}</b><span class="day"> · {day}</span></span>
+  {#if focus.running}
+    <FocusPill />
+  {:else}
+    <span class="now"><b>{formatTime(clock.now)}</b><span class="day"> · {day}</span></span>
+  {/if}
 </div>
 
 <style>

@@ -75,6 +75,13 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     examples: ["/projet LifeOS", "/projet Rénovation cuisine @31/12", "/projet"],
   },
   {
+    name: "focus", aliases: ["seance", "séance"], group: "Organiser", icon: "alarm-clock", bare: true,
+    summary: "Démarrer une séance de travail (minuteur, notifications en pause)",
+    syntax: "/focus [minutes] [sur quoi]",
+    params: [{ token: "[minutes]", desc: "25, 50, 90… (50 par défaut)" }, { token: "[sur quoi]", desc: "quelques mots ; sans rien : la fenêtre pour choisir un projet ou un client" }],
+    examples: ["/focus", "/focus 25 compta", "/focus 90 maquette Dupont"],
+  },
+  {
     name: "depense", aliases: ["dépense"], group: "Saisir", icon: "wallet",
     summary: "Noter une dépense (onglet Finance)",
     syntax: "/depense <montant> [libellé] [#catégorie] [@date]",

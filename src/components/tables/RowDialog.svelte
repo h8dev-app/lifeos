@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { listSessions } from "../../lib/db/sessions";
+  import { hourlyRate, hoursText, minutesOn } from "../../lib/work/sessions";
   import { app } from "../../lib/app.svelte";
   import { listDocs } from "../../lib/db/pro";
   import { formatEuros } from "../../lib/finance/finance";
@@ -31,6 +33,15 @@
     const id = row.id;
     listDocs().then((l) => (docs = l.filter((d) => d.rowId === id))).catch(() => {});
   });
+  // Time spent on this client (work sessions) and the hourly rate it gives.
+  let spent = $state(0);
+  $effect(() => {
+    void app.sessionsVersion;
+    const id = row.id;
+    listSessions().then((l) => (spent = minutesOn(l, "row", id, Date.now()))).catch(() => {});
+  });
+  const rate = $derived(hourlyRate(docs.filter((d) => d.kind === "invoice" && d.status === "paid").reduce((s, d) => s + d.amountCents, 0), spent));
+
   function newDoc(kind: "quote" | "invoice", existing?: ProDoc) {
     app.openDoc = existing ? { kind, docId: existing.id } : { kind, start: { kind, client: rowTitle(row, columns), rowId: row.id } };
     app.financeTab = "pro";
@@ -61,6 +72,7 @@
           <span class="num">{d.number}</span> {formatEuros(d.amountCents, true)} <span class="ui-badge {STATUS[d.status].tone}">{STATUS[d.status].label}</span>
         </button>
       {/each}
+      {#if spent >= 1}<span class="spent" title="Séances de travail sur ce client"><Icon name="alarm-clock" size={12} /> {hoursText(spent)}{#if rate} · {formatEuros(rate, true)}/h{/if}</span>{/if}
       <button type="button" class="add" onclick={() => newDoc("quote")}><Icon name="plus" size={12} /> Devis</button>
       <button type="button" class="add" onclick={() => newDoc("invoice")}><Icon name="plus" size={12} /> Facture</button>
     </div>
@@ -129,6 +141,7 @@
   .dl { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; font-size: var(--fs-xs); color: var(--text-muted); }
   .doc { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
   .doc .num { font-family: var(--mono); color: var(--text-2); }
+  .spent { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-2); margin-right: 4px; }
   .add { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--r-pill); border: 1px dashed var(--border); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
   .add:hover { color: var(--text); border-color: var(--accent); }
   .actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
