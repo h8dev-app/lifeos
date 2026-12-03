@@ -7,6 +7,7 @@
   import FollowupsBlock from "./home/FollowupsBlock.svelte";
   import GoalsBlock from "./home/GoalsBlock.svelte";
   import FocusBlock from "./home/FocusBlock.svelte";
+  import JournalBlock from "./home/JournalBlock.svelte";
   import { clock, useClock } from "../lib/now.svelte";
   import { onMount } from "svelte";
   import { marked } from "marked";
@@ -237,6 +238,8 @@
   <GoalsBlock />
 {:else if block.type === "focus"}
   <FocusBlock />
+{:else if block.type === "journal"}
+  <JournalBlock />
 {:else if block.type === "agenda"}
   <AgendaToday range={str("range") || "today"} bare />
 {:else if block.type === "tasks"}

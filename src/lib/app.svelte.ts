@@ -60,6 +60,10 @@ export const app = $state({
   openDoc: null as { kind: "quote" | "invoice"; start?: Partial<import("./pro/pro").ProDoc>; docId?: string } | null,
   /** Finance sub-tab to show when Finance opens. */
   financeTab: null as string | null,
+  /** Bumped when the journal changes. */
+  journalVersion: 0,
+  /** "Mon journal" dialog open. */
+  journalOpen: false,
   /** Bumped when ideas change. */
   ideasVersion: 0,
   /** Bumped when work sessions change. */

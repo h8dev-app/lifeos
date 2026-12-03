@@ -89,6 +89,27 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     examples: ["/idee offre site + fiche Google pour les campings", "/idee"],
   },
   {
+    name: "intention", group: "Saisir", icon: "book-open", bare: true,
+    summary: "L'intention du jour (journal)",
+    syntax: "/intention <ce qui compte aujourd'hui>",
+    params: [{ token: "<texte>", desc: "une ligne ; sans rien : ouvrir le journal" }],
+    examples: ["/intention finir la maquette du camping"],
+  },
+  {
+    name: "victoire", group: "Saisir", icon: "trophy", bare: true,
+    summary: "La victoire du jour (journal)",
+    syntax: "/victoire <ce qui a marché>",
+    params: [{ token: "<texte>", desc: "une ligne" }],
+    examples: ["/victoire premier devis accepté"],
+  },
+  {
+    name: "energie", aliases: ["énergie"], group: "Saisir", icon: "activity",
+    summary: "L'énergie du jour, de 1 (épuisé) à 5 (au top)",
+    syntax: "/energie <1 à 5>",
+    params: [{ token: "<1 à 5>", desc: "1 épuisé, 2 fatigué, 3 moyen, 4 en forme, 5 au top" }],
+    examples: ["/energie 4"],
+  },
+  {
     name: "depense", aliases: ["dépense"], group: "Saisir", icon: "wallet",
     summary: "Noter une dépense (onglet Finance)",
     syntax: "/depense <montant> [libellé] [#catégorie] [@date]",

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import JournalDialog from "./components/home/JournalDialog.svelte";
+  import { saveJournal } from "./lib/db/journal";
+  import { ENERGY_LABELS } from "./lib/journal/journal";
   import { addIdea } from "./lib/db/ideas";
   import { openItem } from "./lib/links/open";
   import { focus, initFocus, startFocus } from "./lib/work/focus.svelte";
@@ -110,6 +113,9 @@
             case "memo": return handleEvent(r.args, "memo");
             case "focus":
             case "seance": return handleFocus(r.args);
+            case "intention":
+            case "victoire":
+            case "energie": return handleJournal(r.command, r.args);
             case "idee": {
               const t = r.args.trim();
               if (!t) { app.projectsTab = "ideas"; app.view = "projects"; return true; }
@@ -132,6 +138,24 @@
       }
     });
     return ok ?? false;
+  }
+
+  /** `/intention …`, `/victoire …`, `/energie 4`: today's journal. */
+  async function handleJournal(cmd: "intention" | "victoire" | "energie", args: string): Promise<boolean> {
+    const a = args.trim();
+    const t = today();
+    if (cmd === "energie") {
+      const n = Number(a);
+      if (!Number.isInteger(n) || n < 1 || n > 5) { say("Énergie de 1 (épuisé) à 5 (au top) : /energie 4", "error"); return false; }
+      await saveJournal(t, { energy: n });
+      say(`Énergie du jour : ${n}/5 (${ENERGY_LABELS[n].toLowerCase()}).`, "ok");
+    } else {
+      if (!a) { app.journalOpen = true; return true; }
+      await saveJournal(t, cmd === "intention" ? { intention: a } : { win: a });
+      say(cmd === "intention" ? "Intention du jour notée." : "Victoire notée.", "ok");
+    }
+    app.journalVersion++;
+    return true;
   }
 
   /** `/focus` (dialog), `/focus 50 Maquette Dupont`: a work session. */
@@ -481,6 +505,9 @@
 
 <svelte:window onkeydown={onKeydown} onkeyup={onKeyup} onblur={() => (app.showKeys = false)} />
 
+{#if app.journalOpen}
+  <JournalDialog onclose={() => (app.journalOpen = false)} />
+{/if}
 {#if focus.dialog}
   <FocusDialog onclose={() => (focus.dialog = false)} />
 {/if}

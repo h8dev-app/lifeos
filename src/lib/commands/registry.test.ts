@@ -31,7 +31,7 @@ describe("registry", () => {
     expect(matchCommands("t", cmds)[0].name).toBe("tache");
     expect(matchCommands("tâ", cmds)[0].name).toBe("tache");
     expect(matchCommands("aide", cmds)[0].name).toBe("help");
-    expect(matchCommands("r", cmds).map((c) => c.name)).toEqual(["rdv", "revenu", "sport", "lecture", "projet", "virement"]);
+    expect(matchCommands("r", cmds).map((c) => c.name)).toEqual(["rdv", "revenu", "sport", "lecture", "projet", "victoire", "energie", "virement"]);
     expect(matchCommands("agenda", cmds).map((c) => c.name)).toEqual(["rdv"]);
     expect(matchCommands("", cmds)).toHaveLength(cmds.length);
     expect(findCommand("Tâche", cmds)?.name).toBe("tache");

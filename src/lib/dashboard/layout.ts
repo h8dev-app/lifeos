@@ -10,7 +10,7 @@ import type { IconName } from "../ui/iconNames";
 
 export type BlockType =
   | "clock" | "agenda" | "tasks" | "project" | "projects" | "notes" | "note" | "memo"
-  | "streaks" | "entries" | "activity" | "stats" | "next" | "week" | "habits" | "budget" | "music" | "followups" | "goals" | "focus";
+  | "streaks" | "entries" | "activity" | "stats" | "next" | "week" | "habits" | "budget" | "music" | "followups" | "goals" | "focus" | "journal";
 
 export type BlockOptions = Record<string, string | boolean>;
 
@@ -112,6 +112,10 @@ export const BLOCK_TYPES: Record<BlockType, BlockTypeDef> = {
   budget: {
     label: "Budget du mois", desc: "Ce qu'il te reste ce mois-ci, et combien par jour jusqu'à la fin du mois.", icon: "wallet",
     minW: 220, minH: 130, size: { w: 0.27, h: 0.3 }, defaults: {},
+  },
+  journal: {
+    label: "Journal", desc: "Ton intention du matin, ton énergie et une victoire le soir ; ce qui va avec tes bons jours.",
+    icon: "book-open", minW: 240, minH: 180, size: { w: 0.28, h: 0.42 }, defaults: {},
   },
   focus: {
     label: "Séance de travail", desc: "Un minuteur (25, 50 min…) sur un projet ou un client, notifications en pause ; le temps compte.",
