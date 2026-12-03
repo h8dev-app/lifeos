@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { addIdea } from "./lib/db/ideas";
   import { openItem } from "./lib/links/open";
   import { focus, initFocus, startFocus } from "./lib/work/focus.svelte";
   import FocusDialog from "./components/work/FocusDialog.svelte";
@@ -109,6 +110,14 @@
             case "memo": return handleEvent(r.args, "memo");
             case "focus":
             case "seance": return handleFocus(r.args);
+            case "idee": {
+              const t = r.args.trim();
+              if (!t) { app.projectsTab = "ideas"; app.view = "projects"; return true; }
+              await addIdea(t);
+              app.ideasVersion++;
+              say("Idée notée (Projets › Idées).", "ok", { label: "Voir", run: () => { app.projectsTab = "ideas"; app.view = "projects"; } });
+              return true;
+            }
             case "help":
             case "aide":
               app.help = r.args.trim().replace(/^\//, "");

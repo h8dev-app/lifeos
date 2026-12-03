@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IdeasPanel from "../components/ideas/IdeasPanel.svelte";
   import LinksBox from "../components/links/LinksBox.svelte";
   import GoalsPanel from "../components/goals/GoalsPanel.svelte";
   import { onMount, untrack } from "svelte";
@@ -396,6 +397,7 @@
       <span class="ui-seg" role="tablist" aria-label="Projets ou objectifs">
         <button role="tab" aria-selected={app.projectsTab === "projects"} onclick={() => (app.projectsTab = "projects")}><Icon name="briefcase" size={14} /> Projets</button>
         <button role="tab" aria-selected={app.projectsTab === "goals"} onclick={() => (app.projectsTab = "goals")}><Icon name="goal" size={14} /> Objectifs</button>
+        <button role="tab" aria-selected={app.projectsTab === "ideas"} onclick={() => (app.projectsTab = "ideas")}><Icon name="sparkles" size={14} /> Idées</button>
       </span>
       {#if app.projectsTab === "projects"}
         <span class="ui-seg" role="group" aria-label="Filtre">
@@ -409,6 +411,8 @@
 
     {#if app.projectsTab === "goals"}
       <GoalsPanel />
+    {:else if app.projectsTab === "ideas"}
+      <IdeasPanel />
     {:else if shown.length === 0}
       <div class="empty glass">
         <Icon name="briefcase" size={28} />

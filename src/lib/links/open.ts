@@ -12,5 +12,6 @@ export function openItem(i: LinkItem): void {
     case "note": app.openNoteId = i.id; app.view = "notes"; break;
     case "event": if (i.day) app.openAgendaDay = i.day; app.view = "agenda"; break;
     case "habit": app.openHabitId = i.id; app.view = "habits"; break;
+    case "idea": app.openIdeaId = i.id; app.projectsTab = "ideas"; app.view = "projects"; break;
   }
 }

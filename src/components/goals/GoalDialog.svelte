@@ -23,7 +23,8 @@
     /** A first goal from a suggestion. */
     start?: Partial<LifeGoal> | null;
     onclose: () => void;
-    onsaved: () => void;
+    /** The id of the goal (new or edited). */
+    onsaved: (id?: string) => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -108,10 +109,11 @@
       dueDay: periodShown === "total" && dueDay ? dueDay : null,
       parentId: goal?.parentId ?? parentId,
     };
-    if (!(await done(() => (goal ? updateGoal(goal.id, input) : addGoal(input))))) return;
+    let id = goal?.id;
+    if (!(await done(async () => { if (goal) await updateGoal(goal.id, input); else id = await addGoal(input); }))) return;
     app.goalsVersion++;
     say(goal ? "Objectif modifié." : "Objectif créé.", "ok");
-    onsaved();
+    onsaved(id);
   }
   async function remove() {
     const g = goal;

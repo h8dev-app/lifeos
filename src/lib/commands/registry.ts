@@ -82,6 +82,13 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
     examples: ["/focus", "/focus 25 compta", "/focus 90 maquette Dupont"],
   },
   {
+    name: "idee", aliases: ["idée"], group: "Saisir", icon: "sparkles", bare: true,
+    summary: "Noter une idée (Projets › Idées, notée ensuite sur impact, confiance, facilité)",
+    syntax: "/idee <idée>",
+    params: [{ token: "<idée>", desc: "en quelques mots ; sans rien : ouvrir la boîte à idées" }],
+    examples: ["/idee offre site + fiche Google pour les campings", "/idee"],
+  },
+  {
     name: "depense", aliases: ["dépense"], group: "Saisir", icon: "wallet",
     summary: "Noter une dépense (onglet Finance)",
     syntax: "/depense <montant> [libellé] [#catégorie] [@date]",

@@ -7,6 +7,8 @@ import { app } from "../app.svelte";
 import { addDays, formatDay, today } from "../dates";
 import { listEvents } from "../db/events";
 import { listGoals } from "../db/goals";
+import { listIdeas } from "../db/ideas";
+import { IDEA_STATUS } from "../ideas/ideas";
 import { listNotes } from "../db/notes";
 import { listColumns, listRows, listTables } from "../db/tables";
 import { listTasksForLinks } from "../db/tasks";
@@ -20,8 +22,8 @@ export const invalidateLinkIndex = () => { cache = null; };
 
 async function build(): Promise<LinkItem[]> {
   const t = today();
-  const [tasks, tables, columns, rows, goals, notes, events] = await Promise.all([
-    listTasksForLinks(), listTables(), listColumns(), listRows(), listGoals(), listNotes(), listEvents(addDays(t, -120), addDays(t, 365)),
+  const [tasks, tables, columns, rows, goals, notes, events, ideas] = await Promise.all([
+    listTasksForLinks(), listTables(), listColumns(), listRows(), listGoals(), listNotes(), listEvents(addDays(t, -120), addDays(t, 365)), listIdeas(),
   ]);
   const goalName = new Map(goals.map((g) => [g.id, g.name]));
   return [
@@ -39,6 +41,7 @@ async function build(): Promise<LinkItem[]> {
     ...events.map((e) => ({ kind: "event" as const, id: e.id, title: e.title, hint: formatDay(e.day), day: e.day, done: e.day < t })),
     ...notes.map((n) => ({ kind: "note" as const, id: n.id, title: n.title, hint: n.folder })),
     ...app.categories.filter((c) => !c.isSystem).map((c) => ({ kind: "habit" as const, id: c.id, title: c.name, hint: "" })),
+    ...ideas.map((i) => ({ kind: "idea" as const, id: i.id, title: i.title, hint: IDEA_STATUS[i.status], done: i.status === "dropped" })),
   ];
 }
 

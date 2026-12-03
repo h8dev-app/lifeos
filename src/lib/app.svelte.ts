@@ -60,6 +60,8 @@ export const app = $state({
   openDoc: null as { kind: "quote" | "invoice"; start?: Partial<import("./pro/pro").ProDoc>; docId?: string } | null,
   /** Finance sub-tab to show when Finance opens. */
   financeTab: null as string | null,
+  /** Bumped when ideas change. */
+  ideasVersion: 0,
   /** Bumped when work sessions change. */
   sessionsVersion: 0,
   /** Bumped when links between items change. */
@@ -67,7 +69,11 @@ export const app = $state({
   /** Bumped when goals change (home block, Projets › Objectifs). */
   goalsVersion: 0,
   /** Part of the Projets tab shown: the projects or the goals. */
-  projectsTab: "projects" as "projects" | "goals",
+  projectsTab: "projects" as "projects" | "goals" | "ideas",
+  /** Idea to show when Projets › Idées opens. */
+  openIdeaId: null as string | null,
+  /** A goal to create when Projets › Objectifs opens (from an idea), linked to `linkTo`. */
+  goalDraft: null as { name: string; linkTo?: import("./links/links").LinkRef } | null,
   /** Goal whose plan to show when Projets › Objectifs opens. */
   openGoalId: null as string | null,
   /** Table (and row) to show when the Tableaux tab opens. */

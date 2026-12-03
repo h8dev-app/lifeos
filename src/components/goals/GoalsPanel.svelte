@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { addLink } from "../../lib/db/links";
   import Icon from "../Icon.svelte";
   import GoalDialog from "./GoalDialog.svelte";
   import GoalDetail from "./GoalDetail.svelte";
@@ -26,13 +27,28 @@
   // A rhythm opens the plan of its goal.
   const open = $derived(top.find((g) => g.id === openId) ?? top.find((g) => g.id === goals.find((x) => x.id === openId)?.parentId) ?? null);
 
-  // A goal asked from elsewhere (home block).
+  // A goal asked from elsewhere (home block), or one to create (from an idea).
+  let linkTo: import("../../lib/links/links").LinkRef | null = null;
   $effect(() => {
     if (app.openGoalId) {
       openId = app.openGoalId;
       app.openGoalId = null;
     }
+    if (app.goalDraft) {
+      linkTo = app.goalDraft.linkTo ?? null;
+      editing = { goal: null, start: { name: app.goalDraft.name, period: "total" } };
+      app.goalDraft = null;
+    }
   });
+  async function saved(id?: string) {
+    editing = null;
+    if (id && linkTo) {
+      const l = linkTo;
+      linkTo = null;
+      await guard(() => addLink({ kind: "goal", id }, l));
+      app.linksVersion++;
+    }
+  }
 
   $effect(() => {
     void app.goalsVersion;
@@ -147,7 +163,7 @@
 </div>
 
 {#if editing}
-  <GoalDialog goal={editing.goal} start={editing.start ?? null} parentId={editing.parentId ?? null} {ctx} onclose={() => (editing = null)} onsaved={() => (editing = null)} />
+  <GoalDialog goal={editing.goal} start={editing.start ?? null} parentId={editing.parentId ?? null} {ctx} onclose={() => { editing = null; linkTo = null; }} onsaved={saved} />
 {/if}
 
 <style>
