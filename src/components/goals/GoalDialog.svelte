@@ -15,9 +15,11 @@
 
   // A goal: what is counted (habit, incomes, table rows, tasks done, by
   // hand), the number to reach, and per week / month / year or by a date.
-  let { goal = null, ctx, start = null, onclose, onsaved }: {
+  let { goal = null, ctx, start = null, parentId = null, onclose, onsaved }: {
     goal?: LifeGoal | null;
     ctx: GoalContext;
+    /** A rhythm of this goal (part of its plan). */
+    parentId?: string | null;
     /** A first goal from a suggestion. */
     start?: Partial<LifeGoal> | null;
     onclose: () => void;
@@ -104,6 +106,7 @@
       metric, target: targetNum, period: periodShown,
       startDay: goal?.startDay ?? today(),
       dueDay: periodShown === "total" && dueDay ? dueDay : null,
+      parentId: goal?.parentId ?? parentId,
     };
     if (!(await done(() => (goal ? updateGoal(goal.id, input) : addGoal(input))))) return;
     app.goalsVersion++;
@@ -125,7 +128,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" use:portal onclick={onclose} {onkeydown}>
   <div class="dialog glass-strong scrolls" role="dialog" aria-modal="true" aria-labelledby="goal-title" tabindex="-1" onclick={(e) => e.stopPropagation()}>
-    <h2 id="goal-title">{goal ? "Modifier l'objectif" : "Nouvel objectif"}</h2>
+    <h2 id="goal-title">{goal?.parentId || parentId ? (goal ? "Modifier le rythme" : "Nouveau rythme du plan") : goal ? "Modifier l'objectif" : "Nouvel objectif"}</h2>
     <form onsubmit={(e) => { e.preventDefault(); save(); }}>
       <span class="label">Ce qui compte</span>
       <div class="kinds">

@@ -16,7 +16,8 @@
     const base = { categories: app.categories, subs: app.habitSubs, projects: app.projects };
     guard(() => loadGoals(clock.today, base)).then((r) => { if (r) data = r; });
   });
-  function open() {
+  function open(id?: string) {
+    if (id) app.openGoalId = id;
     app.projectsTab = "goals";
     app.view = "projects";
   }
@@ -24,18 +25,18 @@
 
 {#if !data}
   <p class="muted">…</p>
-{:else if !data.goals.length}
+{:else if !data.goals.some((x) => !x.parentId)}
   <p class="ui-empty"><b>Aucun objectif</b>10 clients signés, 2 000 € par mois, sport 3 fois par semaine… ils se remplissent tout seuls.
-    <button type="button" class="ui-btn sm primary" onclick={open}>Créer un objectif</button></p>
+    <button type="button" class="ui-btn sm primary" onclick={() => open()}>Créer un objectif</button></p>
 {:else}
   <ul>
-    {#each data.goals as g (g.id)}
+    {#each data.goals.filter((x) => !x.parentId) as g (g.id)}
       {@const v = data.values[g.id] ?? 0}
       {@const p = goalPace(g, v, clock.today)}
       {@const money = isMoneyGoal(g.metric, data.ctx)}
       {@const unit = unitOf(g.metric, data.ctx)}
       <li class={p.status}>
-        <button type="button" onclick={open} title="{STATUS_LABELS[p.status]} · {p.pct} %">
+        <button type="button" onclick={() => open(g.id)} title="{STATUS_LABELS[p.status]} · {p.pct} %">
           <span class="top"><b>{g.name}</b><span class="v">{formatGoalValue(v, money, unit)} / {formatGoalValue(g.target, money, unit)}</span></span>
           <span class="bar"><span style:width="{p.pct}%"></span>
             {#if p.expected !== null && p.status !== "done" && p.status !== "missed"}<i style:left="{Math.min(100, (p.expected / g.target) * 100)}%"></i>{/if}

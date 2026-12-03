@@ -10,6 +10,8 @@ export interface Task {
   categoryId: string | null;
   projectId: string | null;
   milestoneId: string | null;
+  /** Step of a goal's plan. */
+  goalId: string | null;
   plannedFor: string | null; // YYYY-MM-DD
   dueDate: string | null;    // YYYY-MM-DD
   doneAt: string | null;     // ISO timestamp
@@ -31,6 +33,7 @@ interface TaskRow {
   category_id: string | null;
   project_id: string | null;
   milestone_id: string | null;
+  goal_id?: string | null;
   planned_for: string | null;
   due_date: string | null;
   done_at: string | null;
@@ -39,7 +42,7 @@ interface TaskRow {
 }
 
 const COLUMNS =
-  "id, title, status, priority, category_id, project_id, milestone_id, planned_for, due_date, done_at, position, created_at";
+  "id, title, status, priority, category_id, project_id, milestone_id, goal_id, planned_for, due_date, done_at, position, created_at";
 
 const toTask = (r: TaskRow): Task => ({
   id: r.id,
@@ -49,6 +52,7 @@ const toTask = (r: TaskRow): Task => ({
   categoryId: r.category_id,
   projectId: r.project_id,
   milestoneId: r.milestone_id,
+  goalId: r.goal_id ?? null,
   plannedFor: r.planned_for,
   dueDate: r.due_date,
   doneAt: r.done_at,
@@ -62,6 +66,7 @@ export interface NewTask {
   categoryId?: string | null;
   projectId?: string | null;
   milestoneId?: string | null;
+  goalId?: string | null;
   priority?: Priority;
   status?: TaskStatus;
   plannedFor?: string | null;
@@ -72,11 +77,11 @@ export async function addTask(t: NewTask): Promise<void> {
   const now = nowIso();
   const status = t.status ?? "todo";
   await db.execute(
-    `INSERT INTO tasks (id, title, status, priority, category_id, project_id, milestone_id, planned_for, due_date, done_at,
+    `INSERT INTO tasks (id, title, status, priority, category_id, project_id, milestone_id, goal_id, planned_for, due_date, done_at,
        position, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks), $11, $11)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $12, $8, $9, $10, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks), $11, $11)`,
     [newId(), t.title, status, t.priority ?? 2, t.categoryId ?? null, t.projectId ?? null, t.milestoneId ?? null,
-     t.plannedFor ?? today(), t.dueDate ?? null, status === "done" ? now : null, now],
+     t.plannedFor ?? today(), t.dueDate ?? null, status === "done" ? now : null, now, t.goalId ?? null],
   );
 }
 
@@ -138,6 +143,15 @@ export async function updateTask(
 
 export const setTasksProject = (ids: string[], projectId: string | null) =>
   updateMany(ids, "project_id = $2, milestone_id = NULL", [projectId]);
+
+/** Steps of goal plans (done ones included). */
+export async function listGoalSteps(): Promise<Task[]> {
+  const db = await getDb();
+  const rows = await db.select<TaskRow[]>(
+    `SELECT ${COLUMNS} FROM tasks WHERE deleted_at IS NULL AND goal_id IS NOT NULL ORDER BY status = 'done', COALESCE(due_date, '9999'), position`,
+  );
+  return rows.map(toTask);
+}
 
 /** Every task of the projects (done ones included, whatever their age): progress and project pages. */
 export async function listProjectTasks(projectId?: string): Promise<Task[]> {

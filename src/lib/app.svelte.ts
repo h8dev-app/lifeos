@@ -60,6 +60,8 @@ export const app = $state({
   goalsVersion: 0,
   /** Part of the Projets tab shown: the projects or the goals. */
   projectsTab: "projects" as "projects" | "goals",
+  /** Goal whose plan to show when Projets › Objectifs opens. */
+  openGoalId: null as string | null,
   /** Table (and row) to show when the Tableaux tab opens. */
   openTable: null as { tableId: string; rowId?: string } | null,
   /** Finance categories (names), for #autocompletion of /depense, /revenu. */

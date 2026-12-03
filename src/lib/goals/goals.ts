@@ -29,6 +29,10 @@ export interface LifeGoal {
   dueDay: string | null;
   manualValue: number;
   position: number;
+  /** A rhythm of this goal (part of its plan); null = a goal of its own. */
+  parentId: string | null;
+  /** Why it matters. */
+  why: string;
 }
 
 export const PERIODS: { value: GoalPeriod; label: string; short: string }[] = [
@@ -149,4 +153,52 @@ export function daysLeftLabel(days: number | null): string {
   if (days === 0) return "dernier jour";
   if (days < 0) return `fini depuis ${-days} j`;
   return days === 1 ? "encore 1 jour" : `encore ${days} jours`;
+}
+
+// ------------------------------------------------------------ the plan
+
+export interface Rhythm {
+  /** How much per `per` (rounded). */
+  amount: number;
+  per: "jour" | "semaine" | "mois";
+  /** Once every N `per` when less than one per week. */
+  every?: number;
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** The steady pace needed for what is left in the days left (today counted). Null when nothing is left or no end. */
+export function neededRhythm(remaining: number, daysLeft: number | null, money = false): Rhythm | null {
+  if (remaining <= 0 || daysLeft === null || daysLeft < 0) return null;
+  const perDay = remaining / (daysLeft + 1);
+  if (money) {
+    return daysLeft >= 45 ? { amount: Math.round(perDay * 30.44), per: "mois" } : { amount: Math.round(perDay * 7), per: "semaine" };
+  }
+  if (perDay >= 1) return { amount: round1(perDay), per: "jour" };
+  if (perDay * 7 >= 1) return { amount: round1(perDay * 7), per: "semaine" };
+  return { amount: 1, per: "semaine", every: Math.max(2, Math.round(1 / (perDay * 7))) };
+}
+
+/** "~2 par semaine", "~1 toutes les 3 semaines", "~350 € par mois". */
+export function rhythmText(r: Rhythm, money = false, unit = ""): string {
+  const n = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(r.amount);
+  const what = money ? `${n} €` : unit ? `${n} ${unit}` : n;
+  if (r.every) return `~${what} toutes les ${r.every} semaines`;
+  return `~${what} par ${r.per}`;
+}
+
+export interface Conversion {
+  won: number;
+  /** Rows at a final step (won or lost). */
+  decided: number;
+  /** won / decided; null with fewer than 3 decided rows. */
+  rate: number | null;
+}
+
+/** How many of the rows that reached a final step reached the one counted ("Signé"). */
+export function stepConversion(rows: Row[], columnId: string, won: string, closed: string[]): Conversion {
+  const mine = rows.filter((r) => !r.missing);
+  const w = mine.filter((r) => r.cells[columnId] === won).length;
+  const decided = mine.filter((r) => closed.includes(r.cells[columnId] ?? "")).length;
+  return { won: w, decided, rate: decided >= 3 ? w / decided : null };
 }

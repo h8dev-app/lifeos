@@ -17,6 +17,8 @@ export interface AiProvider {
   parseEntry(text: string, categories: Category[]): Promise<AiEntryResult>;
   /** Free-form Markdown answer (weekly reviews). */
   write(system: string, user: string): Promise<string>;
+  /** One JSON answer following a schema (goal plans). */
+  json(system: string, user: string, schema: object): Promise<string>;
   /** Reserved for later (weekly reviews…). */
   chat?(messages: { role: "user" | "assistant"; content: string }[]): Promise<string>;
 }
@@ -41,6 +43,7 @@ export function makeProvider(backend: Backend): AiProvider {
       return validateAiEntry(raw, categories);
     },
     write: (system, user) => backend.write(system, user),
+    json: (system, user, schema) => backend.complete(system, user, schema),
   };
 }
 

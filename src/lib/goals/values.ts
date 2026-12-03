@@ -6,6 +6,7 @@ import { listEntriesBetween } from "../db/entries";
 import { listRecurring, listTxns } from "../db/finance";
 import { listDoneTasks, listGoals } from "../db/goals";
 import { listColumns, listRows, listTables } from "../db/tables";
+import { listGoalSteps, type Task } from "../db/tasks";
 import type { GoalContext } from "./describe";
 import { today as dayOfDate } from "../dates";
 import { goalWindow, habitValue, incomeValue, rowsValue, tasksValue, type LifeGoal } from "./goals";
@@ -46,8 +47,8 @@ export async function goalValues(goals: LifeGoal[], today: string): Promise<Reco
 /** Goals, their values, and the names needed to describe them. */
 export async function loadGoals(
   today: string, base: Pick<GoalContext, "categories" | "subs" | "projects">,
-): Promise<{ goals: LifeGoal[]; values: Record<string, number>; ctx: GoalContext }> {
-  const [goals, tables, columns] = await Promise.all([listGoals(), listTables(), listColumns()]);
+): Promise<{ goals: LifeGoal[]; values: Record<string, number>; ctx: GoalContext; steps: Task[] }> {
+  const [goals, tables, columns, steps] = await Promise.all([listGoals(), listTables(), listColumns(), listGoalSteps()]);
   const values = await goalValues(goals, today);
-  return { goals, values, ctx: { ...base, tables, columns } };
+  return { goals, values, ctx: { ...base, tables, columns }, steps };
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { daysLeftLabel, formatGoalValue, goalPace, goalWindow, habitValue, incomeValue, rowsValue, tasksValue, type LifeGoal } from "./goals";
+import { daysLeftLabel, formatGoalValue, goalPace, goalWindow, habitValue, incomeValue, neededRhythm, rhythmText, rowsValue, stepConversion, tasksValue, type LifeGoal } from "./goals";
 import type { Row } from "../tables/tables";
 
 const goal = (more: Partial<LifeGoal>): LifeGoal => ({
   id: "g", name: "G", metric: { kind: "manual", unit: "" }, target: 10, period: "total", startDay: "2026-12-01", dueDay: null,
-  manualValue: 0, position: 0, ...more,
+  manualValue: 0, position: 0, parentId: null, why: "", ...more,
 });
 const day = (iso: string) => iso.slice(0, 10);
 
@@ -80,5 +80,25 @@ describe("format", () => {
     expect(daysLeftLabel(0)).toBe("dernier jour");
     expect(daysLeftLabel(12)).toBe("encore 12 jours");
     expect(daysLeftLabel(-3)).toBe("fini depuis 3 j");
+  });
+});
+
+describe("plan", () => {
+  it("finds the pace needed", () => {
+    expect(neededRhythm(8, 209)).toEqual({ amount: 1, per: "semaine", every: 4 });
+    expect(neededRhythm(6, 13)).toEqual({ amount: 3, per: "semaine" });
+    expect(neededRhythm(20, 9)).toEqual({ amount: 2, per: "jour" });
+    expect(neededRhythm(1800, 28, true)).toEqual({ amount: 434, per: "semaine" });
+    expect(neededRhythm(6000, 180, true)).toEqual({ amount: 1009, per: "mois" });
+    expect(neededRhythm(0, 10)).toBeNull();
+    expect(neededRhythm(3, null)).toBeNull();
+    expect(rhythmText({ amount: 1, per: "semaine", every: 4 })).toBe("~1 toutes les 4 semaines");
+    expect(rhythmText({ amount: 2.5, per: "semaine" }, false, "km")).toBe("~2,5 km par semaine");
+  });
+  it("measures the signing rate", () => {
+    const row = (v: string, missing = false): Row => ({ id: v, tableId: "t", cells: { s: v }, sourceKey: null, missing, position: 0, createdAt: "", updatedAt: "" });
+    const rows = [row("Signé"), row("Signé"), row("Perdu"), row("Perdu"), row("Perdu"), row("Contacté"), row("Signé", true)];
+    expect(stepConversion(rows, "s", "Signé", ["Signé", "Perdu"])).toEqual({ won: 2, decided: 5, rate: 0.4 });
+    expect(stepConversion(rows.slice(0, 2), "s", "Signé", ["Signé", "Perdu"]).rate).toBeNull();
   });
 });
