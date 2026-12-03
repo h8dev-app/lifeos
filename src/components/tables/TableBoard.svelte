@@ -5,10 +5,12 @@
 
   // Steps side by side (À contacter → Signé): a card per row, dragged from
   // one step to the next; the total amount of each step on top.
-  let { columns, rows, boardColumn, onmove, onopenrow, onaddrow }: {
+  let { columns, rows, boardColumn, taskCounts = {}, onmove, onopenrow, onaddrow }: {
     columns: Column[];
     rows: Row[];
     boardColumn: Column;
+    /** Open tasks linked to each row. */
+    taskCounts?: Record<string, number>;
     onmove: (row: Row, value: string) => void;
     onopenrow: (rowId: string) => void;
     onaddrow: (value: string) => void;
@@ -54,6 +56,7 @@
             ondragend={() => { dragging = null; over = null; }}
             onclick={() => onopenrow(r.id)}>
             <b>{rowTitle(r, columns)}</b>
+            {#if taskCounts[r.id]}<span class="tk" title="Tâches liées à faire"><Icon name="square-check" size={11} /> {taskCounts[r.id]} à faire</span>{/if}
             {#each details.filter((c) => r.cells[c.id]).slice(0, 2) as c (c.id)}
               <span class="d"><CellView column={c} value={r.cells[c.id]} /></span>
             {/each}
@@ -92,6 +95,7 @@
   .card:hover { border-color: color-mix(in srgb, var(--c) 60%, transparent); transform: translateY(-1px); box-shadow: var(--e-2); }
   .card b { font-weight: 600; overflow-wrap: anywhere; }
   .d { font-size: var(--fs-xs); color: var(--text-2); min-width: 0; }
+  .tk { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-2xs); color: var(--accent); }
   .d :global(.num) { text-align: left; }
   .add {
     display: flex; align-items: center; gap: 5px; padding: 6px 8px; border: none; border-radius: var(--r-sm); background: none;

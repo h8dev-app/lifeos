@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { listAllLinks } from "../lib/db/links";
+  import { listTasksForLinks } from "../lib/db/tasks";
   import LinksBox from "../components/links/LinksBox.svelte";
   import { focusOnMount } from "../lib/ui/focus";
   import { onMount } from "svelte";
@@ -45,6 +47,24 @@
   const boardCol = $derived(table?.boardColumn ? cols.find((c) => c.id === table.boardColumn && c.type === "choice") ?? null : cols.find((c) => c.type === "choice") ?? null);
   const openRow = $derived(rows.find((r) => r.id === openRowId) ?? null);
   const missingCount = $derived(rows.filter((r) => r.missing).length);
+
+  // Open tasks linked to each row (board cards).
+  let taskCounts = $state<Record<string, number>>({});
+  $effect(() => {
+    void app.linksVersion;
+    void app.tasks;
+    void currentId;
+    guard(() => Promise.all([listAllLinks(), listTasksForLinks()])).then((r) => {
+      if (!r) return;
+      const open = new Set(r[1].filter((t) => !t.done).map((t) => t.id));
+      const counts: Record<string, number> = {};
+      for (const { a, b } of r[0]) {
+        const [row, task] = a.kind === "row" && b.kind === "task" ? [a, b] : b.kind === "row" && a.kind === "task" ? [b, a] : [null, null];
+        if (row && task && open.has(task.id)) counts[row.id] = (counts[row.id] ?? 0) + 1;
+      }
+      taskCounts = counts;
+    });
+  });
 
   async function loadMeta() {
     const r = await guard(() => Promise.all([listTables(), listColumns()]));
@@ -289,7 +309,7 @@
       </div>
       {#if table.view === "board"}
         {#if boardCol}
-          <TableBoard columns={cols} rows={shown} boardColumn={boardCol} onopenrow={(id) => (openRowId = id)}
+          <TableBoard columns={cols} rows={shown} boardColumn={boardCol} {taskCounts} onopenrow={(id) => (openRowId = id)}
             onmove={(r, v) => set(r, boardCol, v)}
             onaddrow={async (v) => { const id = await newRow(v ? { [boardCol.id]: v } : {}); if (id) openRowId = id; }} />
         {:else}

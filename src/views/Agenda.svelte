@@ -20,6 +20,8 @@
   import { addDays, today, toLocalDate } from "../lib/dates";
   import { formatEntryData } from "../lib/format";
   import { priorityOf } from "../lib/tasks/board";
+  import { listColumns, listRows, listTables } from "../lib/db/tables";
+  import { dueFollowups, type Followup } from "../lib/tables/tables";
 
   const HOUR_PX = 48;
   const DAY_NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
@@ -31,6 +33,7 @@
   let tasks = $state<{ id: string; title: string; due_date: string; status: string; priority: number }[]>([]);
   let notes = $state<{ id: string; title: string | null; day: string }[]>([]);
   let entries = $state<RecentEntry[]>([]);
+  let follows = $state<Followup[]>([]);
   let dialog = $state<{ event: AgendaEvent | null; initial: { kind: EventKind; day: string; start: number | null; end: number | null } } | null>(null);
   let dropDay = $state<string | null>(null);
   let now = $state(new Date());
@@ -55,12 +58,15 @@
     const [from, to] = range;
     const fromIso = new Date(from + "T00:00").toISOString();
     const toIso = new Date(addDays(to, 1) + "T00:00").toISOString();
-    const [ev, tk, nt, en] = await Promise.all([
+    const [ev, tk, nt, en, tb] = await Promise.all([
       guard(() => listEvents(from, to)),
       guard(() => listTasksDueBetween(from, to)),
       guard(() => listNotesTouchedBetween(fromIso, toIso)),
       guard(() => listEntriesBetween(fromIso, toIso)),
+      guard(() => Promise.all([listTables(), listColumns(), listRows()])),
     ]);
+    // Follow-ups of the tables (Prochaine relance) on their day.
+    follows = tb ? dueFollowups(tb[0], tb[1], tb[2], today(), to).filter((f) => f.date >= from) : [];
     events = ev ?? [];
     tasks = tk ?? [];
     notes = (nt ?? []).map((n) => ({ id: n.id, title: n.title, day: toLocalDate(new Date(n.updated_at)) }));
@@ -68,7 +74,7 @@
   }
 
   // Reload when the range changes or when data changes elsewhere.
-  $effect(() => { range; app.tasks; app.recent; app.agendaVersion; load(); });
+  $effect(() => { range; app.tasks; app.recent; app.agendaVersion; app.tablesVersion; load(); });
 
   onMount(() => {
     const timer = setInterval(() => (now = new Date()), 60_000);
@@ -96,6 +102,11 @@
   const allDayOf = (day: string) => events.filter((e) => e.day === day && (e.allDay || !e.startAt));
   const tasksOf = (day: string) => tasks.filter((x) => x.due_date === day);
   const notesOf = (day: string) => notes.filter((n) => n.day === day);
+  const followsOf = (day: string) => follows.filter((f) => f.date === day);
+  function openFollow(f: Followup) {
+    app.openTable = { tableId: f.table.id, rowId: f.row.id };
+    app.view = "tables";
+  }
   const entriesOf = (day: string) => entries.filter((e) => toLocalDate(new Date(e.occurredAt)) === day);
   const catOf = (id: string) => app.categories.find((c) => c.id === id);
 
@@ -271,6 +282,11 @@
                   <span class="pdot" style:background={priorityOf(tk.priority).color}></span><span>{tk.title}</span>
                 </label>
               {/each}
+              {#each followsOf(d) as f (f.row.id + f.column.id)}
+                <button class="chip follow" class:late={f.overdue} onclick={() => openFollow(f)} title="Relance ({f.table.name}) : ouvrir la fiche">
+                  <Icon name="bell" size={12} /> <span>Relancer {f.title}</span>
+                </button>
+              {/each}
               {#each notesOf(d) as n (n.id)}
                 <button class="chip note" onclick={() => openNoteById(n.id)} title="Note modifiée ce jour"><Icon name="file-text" size={12} /> <span>{n.title ?? "Sans titre"}</span></button>
               {/each}
@@ -328,6 +344,7 @@
             ...allDayOf(d).map((e) => ({ k: e.id, icon: (e.kind === "memo" ? "pin" : "calendar") as IconName, label: e.title })),
             ...timedOf(d).map((e) => ({ k: e.id, icon: null, label: `${formatMinutes(minutesOf(e.startAt!))} ${e.title}` })),
             ...tasksOf(d).map((x) => ({ k: x.id, icon: (x.status === "done" ? "square-check" : "square") as IconName, label: x.title })),
+            ...followsOf(d).map((f) => ({ k: `f-${f.row.id}`, icon: "bell" as IconName, label: `Relancer ${f.title}` })),
           ]}
           {@const extra = notesOf(d).length + entriesOf(d).length}
           <button class="cell" class:other={d.slice(0, 7) !== anchor.slice(0, 7)} class:today={d === t}
@@ -382,6 +399,8 @@
   .chip.task input { margin: 0; accent-color: var(--accent); }
   .chip.task.done span { text-decoration: line-through; color: var(--text-muted); }
   .chip.note { color: var(--text-muted); }
+  .chip.follow { border-color: var(--warn); }
+  .chip.follow.late { border-color: var(--error); }
   .chip.entry { color: var(--text-muted); cursor: default; }
   .hours { flex: 1; overflow: auto; min-height: 0; }
   .inner { position: relative; display: grid; grid-template-columns: 48px repeat(7, 1fr); }
