@@ -1,6 +1,6 @@
 [package]
 name = "lifeos"
-version = "0.30.0"
+version = "0.30.1"
 description = "LifeOS - local-first life tracker overlay"
 authors = ["Henri"]
 edition = "2024"
