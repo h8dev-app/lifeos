@@ -5,6 +5,8 @@
   import { addDays, formatDay } from "../lib/dates";
   import { clock } from "../lib/now.svelte";
   import { dueTone, priorityOf } from "../lib/tasks/board";
+  import { taskBadges } from "../lib/links/badges.svelte";
+  import { KINDS } from "../lib/links/links";
 
   // One kanban card: the round box ticks the task, a click opens it,
   // Ctrl/Shift+click (or the small box on hover) selects it. The coloured
@@ -28,6 +30,11 @@
   const tone = $derived(done ? "" : dueTone(task.dueDate, clock.today));
   const later = $derived(!done && task.plannedFor !== null && task.plannedFor > clock.today);
   const prio = $derived(priorityOf(task.priority));
+  // Client, goal… it is linked to (at most two shown).
+  const links = $derived([
+    ...(task.goalId && taskBadges.goals[task.goalId] ? [{ kind: "goal" as const, title: taskBadges.goals[task.goalId] }] : []),
+    ...(taskBadges.byTask[task.id] ?? []),
+  ].slice(0, 2));
 
   function click(e: MouseEvent) {
     if (e.ctrlKey || e.metaKey || e.shiftKey || selecting) onselect();
@@ -50,6 +57,7 @@
       onclick={(e) => { e.stopPropagation(); oncycle(); }}><span style:background={prio.color}></span></button>
     {#if category}<span class="cat"><i style:background={category.color}></i>{category.name}</span>{/if}
     {#if project}<span class="proj" style:color={project.color}>+{project.slug}</span>{/if}
+    {#each links as l (l.kind + l.title)}<span class="lk" title="{KINDS[l.kind].label} : {l.title}"><Icon name={KINDS[l.kind].icon} size={11} /><span>{l.title}</span></span>{/each}
     {#if task.dueDate}
       <span class="ui-badge {tone}" title="Échéance"><Icon name="alarm-clock" size={11} />{formatDay(task.dueDate)}</span>
     {/if}
@@ -85,4 +93,6 @@
   .cat { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); }
   .cat i { width: 7px; height: 7px; border-radius: 50%; }
   .proj { font-weight: 600; }
+  .lk { display: inline-flex; align-items: center; gap: 4px; max-width: 170px; min-width: 0; color: var(--text-2); }
+  .lk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

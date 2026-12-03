@@ -4,6 +4,7 @@
  * tasks, projects, notes, agenda items, then "create a task" and "AI".
  */
 import type { IconName } from "../ui/iconNames";
+import { KINDS, type LinkItem } from "../links/links";
 
 export type PaletteAction =
   | { kind: "view"; view: string }
@@ -13,7 +14,8 @@ export type PaletteAction =
   | { kind: "note"; id: string }
   | { kind: "agenda"; day: string }
   | { kind: "ai"; text: string }
-  | { kind: "habits" };
+  | { kind: "habits" }
+  | { kind: "open"; item: LinkItem };
 
 export interface PaletteItem {
   id: string;
@@ -31,6 +33,8 @@ export interface PaletteData {
   /** Already matched by the full-text search. */
   notes: { id: string; title: string; folder: string }[];
   events: { id: string; title: string; day: string; when: string }[];
+  /** Table rows (clients…) and goals. */
+  others?: LinkItem[];
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
@@ -73,6 +77,8 @@ export function paletteItems(query: string, data: PaletteData): PaletteItem[] {
     .map((n) => ({ id: `n-${n.id}`, group: "Notes", icon: "file-text" as IconName, label: n.title, hint: n.folder || undefined, action: { kind: "note", id: n.id } as PaletteAction })));
   out.push(...data.events.filter((e) => matches(e.title, q)).slice(0, 3)
     .map((e) => ({ id: `e-${e.id}`, group: "Agenda", icon: "calendar" as IconName, label: e.title, hint: e.when, action: { kind: "agenda", day: e.day } as PaletteAction })));
+  out.push(...(data.others ?? []).filter((i) => matches(`${i.title} ${i.hint}`, q)).slice(0, 5)
+    .map((i) => ({ id: `o-${i.kind}-${i.id}`, group: i.kind === "row" ? "Tableaux" : "Objectifs", icon: KINDS[i.kind].icon, label: i.title, hint: i.hint || undefined, action: { kind: "open", item: i } as PaletteAction })));
   out.push({ id: "c-from-text", group: "Créer", icon: "plus", label: `Tâche « ${q} »`, hint: "/tache", action: { kind: "fill", text: `/tache ${q}` } });
   out.push({ id: "ai", group: "IA", icon: "sparkles", label: `Noter avec l'IA : « ${q} »`, hint: "Entrée", action: { kind: "ai", text: q } });
   // Nothing found: the AI entry first (the bar used to send free text to it).

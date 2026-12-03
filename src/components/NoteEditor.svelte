@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinksBox from "./links/LinksBox.svelte";
   import Icon from "./Icon.svelte";
   import { marked } from "marked";
   import DOMPurify from "dompurify";
@@ -151,6 +152,8 @@
       <button class="ui-btn ghost icon" onclick={close} title="Fermer (Échap)" aria-label="Fermer la note"><Icon name="x" size={16} /></button>
     </div>
   </header>
+  <!-- Before opening a linked item: save the note (close() flushes). -->
+  <LinksBox self={{ kind: "note", id: note.id }} onnavigate={() => void close()} />
 
   {#if !loaded}
     <p class="muted">Chargement…</p>

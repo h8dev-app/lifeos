@@ -23,7 +23,8 @@
   let editing = $state<{ goal: LifeGoal | null; start?: Partial<LifeGoal>; parentId?: string } | null>(null);
   let openId = $state<string | null>(null);
   const top = $derived(goals.filter((g) => !g.parentId));
-  const open = $derived(top.find((g) => g.id === openId) ?? null);
+  // A rhythm opens the plan of its goal.
+  const open = $derived(top.find((g) => g.id === openId) ?? top.find((g) => g.id === goals.find((x) => x.id === openId)?.parentId) ?? null);
 
   // A goal asked from elsewhere (home block).
   $effect(() => {

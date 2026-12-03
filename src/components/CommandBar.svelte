@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { linkIndex } from "../lib/links/index";
+  import type { LinkItem } from "../lib/links/links";
   import Icon from "./Icon.svelte";
   import { app } from "../lib/app.svelte";
   import { listNotes } from "../lib/db/notes";
@@ -101,12 +103,19 @@
       listNotes(q).then((l) => { noteHits = l.map((n) => ({ id: n.id, title: n.title, folder: n.folder })); }).catch(() => {});
     }, 140);
   });
+  // Clients (table rows) and goals, read when the palette opens.
+  let others = $state<LinkItem[]>([]);
+  $effect(() => {
+    if (!palMode) return;
+    linkIndex().then((l) => { others = l.filter((i) => i.kind === "row" || i.kind === "goal"); }).catch(() => {});
+  });
   const palItems = $derived<PaletteItem[]>(palMode ? paletteItems(value, {
     views: parseTabs(app.settings.tabs).map((v) => ALL_TABS.find((t) => t.view === v)!).map((t) => ({ view: t.view, label: t.label, icon: t.icon })),
     tasks: app.tasks.map((t) => ({ id: t.id, title: t.title, done: t.status === "done", due: t.dueDate ? formatDay(t.dueDate) : null })),
     projects: app.projects.map((p) => ({ id: p.id, name: p.name })),
     notes: noteHits,
     events,
+    others,
   }) : []);
   let palActive = $state(0);
   $effect(() => { void value; palActive = 0; });

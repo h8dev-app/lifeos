@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinksBox from "../links/LinksBox.svelte";
   import Icon from "../Icon.svelte";
   import { app, done, guard, reloadEntries, reloadTasks, say } from "../../lib/app.svelte";
   import { setWhy } from "../../lib/db/goals";
@@ -168,6 +169,7 @@
       {#if pace.expected !== null && pace.status !== "done" && pace.status !== "missed"}<i style:left="{Math.min(100, (pace.expected / goal.target) * 100)}%" title="Où tu devrais en être aujourd'hui"></i>{/if}
     </div>
     <p class="meta">{pace.pct} % · {whenText}{#if pace.daysLeft !== null && pace.status !== "done"}{" · "}{daysLeftLabel(pace.daysLeft)}{/if}{" · "}<span class="src">{sourceLabel(goal.metric, ctx)}</span></p>
+    <div class="glinks"><LinksBox self={{ kind: "goal", id: goal.id }} hide={["task"]} /></div>
     <label class="why">
       <span>Pourquoi ?</span>
       <input bind:value={why} onblur={saveWhy} onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
@@ -312,6 +314,7 @@
   .meta { margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
   .meta .src { color: var(--text-muted); }
   .why { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .glinks { margin-top: 6px; }
   .why span { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); white-space: nowrap; }
   .why input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid transparent; background: var(--surface); color: var(--text); font: inherit; font-style: italic; outline: none; }
   .why input:focus { border-color: var(--accent); font-style: normal; }

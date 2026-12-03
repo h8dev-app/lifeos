@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadTaskBadges } from "../lib/links/badges.svelte";
   import { focusOnMount } from "../lib/ui/focus";
   import Icon from "../components/Icon.svelte";
   import { flip } from "svelte/animate";
@@ -77,6 +78,14 @@
   const count = (id: string | null) => app.tasks.filter((t) => t.categoryId === id && t.status !== "done").length;
 
   // Escape: first clears the selection, then (App) closes the overlay.
+  // Badges of linked clients and goals on the cards.
+  $effect(() => {
+    void app.linksVersion;
+    void app.goalsVersion;
+    void app.tasks;
+    loadTaskBadges().catch(() => {});
+  });
+
   onMount(() => onEscape(() => {
     if (selected.size === 0) return false;
     clearSelection();

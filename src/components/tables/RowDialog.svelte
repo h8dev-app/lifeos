@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinksBox from "../links/LinksBox.svelte";
   import Icon from "../Icon.svelte";
   import Select from "../Select.svelte";
   import CellView from "./CellView.svelte";
@@ -34,6 +35,7 @@
       <button type="button" class="ui-btn ghost icon sm" onclick={onclose} aria-label="Fermer"><Icon name="x" size={16} /></button>
     </header>
     {#if row.missing}<p class="miss">Cette ligne n'est plus dans la source. Elle reste ici avec ce que tu y as noté.</p>{/if}
+    <div class="lk"><LinksBox self={{ kind: "row", id: row.id }} onnavigate={onclose} /></div>
     <div class="fields">
       {#each columns as c (c.id)}
         <div class="field" class:wide={c.type === "longtext"}>
@@ -94,6 +96,7 @@
   .chk input { accent-color: var(--accent); width: 16px; height: 16px; }
   .date { display: flex; gap: 4px; align-items: center; }
   .date input { flex: 1; }
+  .lk { margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
   .actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
   .grow { flex: 1; }
   .danger { color: var(--error); }

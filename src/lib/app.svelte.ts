@@ -56,6 +56,8 @@ export const app = $state({
   financeVersion: 0,
   /** Bumped when table rows change elsewhere (follow-ups block, goals). */
   tablesVersion: 0,
+  /** Bumped when links between items change. */
+  linksVersion: 0,
   /** Bumped when goals change (home block, Projets › Objectifs). */
   goalsVersion: 0,
   /** Part of the Projets tab shown: the projects or the goals. */

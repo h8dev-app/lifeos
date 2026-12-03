@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openItem } from "./lib/links/open";
   import { onMount } from "svelte";
   import CommandBar from "./components/CommandBar.svelte";
   import CategoryChips from "./components/CategoryChips.svelte";
@@ -364,6 +365,7 @@
     else if (a.kind === "note") { app.openNoteId = a.id; app.view = "notes"; }
     else if (a.kind === "agenda") { app.openAgendaDay = a.day; app.view = "agenda"; }
     else if (a.kind === "habits") app.view = "habits";
+    else if (a.kind === "open") openItem(a.item);
   }
 
   function onKeyup(e: KeyboardEvent) {

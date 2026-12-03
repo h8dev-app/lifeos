@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinksBox from "./links/LinksBox.svelte";
   import { focusOnMount } from "../lib/ui/focus";
   import { portal } from "../lib/ui/portal";
   import Icon from "./Icon.svelte";
@@ -228,6 +229,7 @@
       {/if}
       {/if}
 
+      {#if task}<div class="lk"><LinksBox self={{ kind: "task", id: task.id }} onnavigate={oncancel} /></div>{/if}
       <div class="actions">
         {#if !task}<span class="hints" title="Entrée : créer · Ctrl+Entrée : créer et en ajouter une autre"><span class="ui-kbd">Ctrl ↵</span> et une autre</span>{/if}
         {#if task && ondelete}
@@ -246,6 +248,7 @@
 </div>
 
 <style>
+  .lk { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); }
   .pdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
   .backdrop {
     position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--backdrop);

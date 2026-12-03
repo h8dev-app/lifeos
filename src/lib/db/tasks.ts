@@ -72,17 +72,19 @@ export interface NewTask {
   plannedFor?: string | null;
 }
 
-export async function addTask(t: NewTask): Promise<void> {
+export async function addTask(t: NewTask): Promise<string> {
   const db = await getDb();
   const now = nowIso();
+  const id = newId();
   const status = t.status ?? "todo";
   await db.execute(
     `INSERT INTO tasks (id, title, status, priority, category_id, project_id, milestone_id, goal_id, planned_for, due_date, done_at,
        position, created_at, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $12, $8, $9, $10, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks), $11, $11)`,
-    [newId(), t.title, status, t.priority ?? 2, t.categoryId ?? null, t.projectId ?? null, t.milestoneId ?? null,
+    [id, t.title, status, t.priority ?? 2, t.categoryId ?? null, t.projectId ?? null, t.milestoneId ?? null,
      t.plannedFor ?? today(), t.dueDate ?? null, status === "done" ? now : null, now, t.goalId ?? null],
   );
+  return id;
 }
 
 /**
@@ -143,6 +145,15 @@ export async function updateTask(
 
 export const setTasksProject = (ids: string[], projectId: string | null) =>
   updateMany(ids, "project_id = $2, milestone_id = NULL", [projectId]);
+
+/** Every task, open ones first, most recent first (link picker). */
+export async function listTasksForLinks(): Promise<{ id: string; title: string; done: boolean; dueDate: string | null }[]> {
+  const db = await getDb();
+  const rows = await db.select<{ id: string; title: string; status: string; due_date: string | null }[]>(
+    `SELECT id, title, status, due_date FROM tasks WHERE deleted_at IS NULL ORDER BY status = 'done', updated_at DESC LIMIT 1000`,
+  );
+  return rows.map((r) => ({ id: r.id, title: r.title, done: r.status === "done", dueDate: r.due_date }));
+}
 
 /** Steps of goal plans (done ones included). */
 export async function listGoalSteps(): Promise<Task[]> {

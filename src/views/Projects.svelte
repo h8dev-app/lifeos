@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LinksBox from "../components/links/LinksBox.svelte";
   import GoalsPanel from "../components/goals/GoalsPanel.svelte";
   import { onMount, untrack } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
@@ -496,6 +497,7 @@
       </div>
     {:else}
       {#if open.description}<p class="pdesc">{open.description}</p>{/if}
+      <div class="plinks glass"><LinksBox self={{ kind: "project", id: open.id }} hide={["task"]} /></div>
       {#if needsCourseUpgrade(open.modules)}
         <div class="upgrade">
           <Icon name="book-open" size={16} />
@@ -875,6 +877,7 @@
 {/if}
 
 <style>
+  .plinks { padding: 8px 12px; border-radius: var(--radius); }
   section { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: var(--view-max); width: 100%; margin: 0 auto; }
   .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: var(--radius); }
   .grow { flex: 1; }
