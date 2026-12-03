@@ -39,6 +39,18 @@ export interface Settings {
   proDeclare: string;
   /** Remind the CFE (15 December). */
   proCfe: boolean;
+  /** Seller on quotes and invoices (PDF). */
+  proName: string;
+  proTrade: string;
+  proAddress: string;
+  proSiret: string;
+  proEmail: string;
+  proPhone: string;
+  proIban: string;
+  /** VAT exemption (franchise en base): no VAT, mention art. 293 B. */
+  proVatFree: boolean;
+  /** More mentions at the bottom of invoices. */
+  proMentions: string;
   /** Reminders: "island" (top of every screen, app theme) or "system" (GNOME notifications). */
   notifyStyle: string;
   /** Panel opacity, 0 (see-through) to 1 (opaque). */
@@ -67,6 +79,15 @@ export const DEFAULT_SETTINGS: Settings = {
   proCeiling: 77700,
   proDeclare: "off",
   proCfe: false,
+  proName: "",
+  proTrade: "",
+  proAddress: "",
+  proSiret: "",
+  proEmail: "",
+  proPhone: "",
+  proIban: "",
+  proVatFree: true,
+  proMentions: "",
   panelOpacity: 0.94,
   glassBlur: 0,
 };

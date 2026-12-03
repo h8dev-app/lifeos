@@ -523,3 +523,10 @@ export function gsheetCsvUrl(link: string): string | null {
   const gid = u.searchParams.get("gid") ?? u.hash.match(/gid=(\d+)/)?.[1];
   return `https://docs.google.com/spreadsheets/d/${doc[1]}/export?format=csv${gid ? `&gid=${gid}` : ""}`;
 }
+
+/** Postal address of a row from its columns (Adresse, Ville, Code postal…), one part per line. */
+export function rowAddress(row: Row, columns: Column[]): string {
+  const pick = (re: RegExp) => columns.filter((c) => re.test(c.name)).map((c) => (row.cells[c.id] ?? "").trim()).filter(Boolean);
+  const parts = [...pick(/adresse|rue|address/i), ...pick(/code ?postal|^cp$/i), ...pick(/^ville|commune|city/i)];
+  return [...new Set(parts)].join("\n");
+}

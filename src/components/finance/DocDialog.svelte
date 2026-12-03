@@ -9,8 +9,10 @@
   import { formatEuros, parseEuros } from "../../lib/finance/finance";
   import { linkIndex } from "../../lib/links/index";
   import type { LinkItem } from "../../lib/links/links";
-  import { defaultDue, type DocKind, type ProDoc } from "../../lib/pro/pro";
-  import { editText, normalizeCell } from "../../lib/tables/tables";
+  import { defaultDue, lineTotal, linesTotal, type DocKind, type DocLine, type ProDoc } from "../../lib/pro/pro";
+  import { editText, normalizeCell, parseNumber, rowAddress } from "../../lib/tables/tables";
+  import { listColumns, listRows } from "../../lib/db/tables";
+  import { savePdf } from "../../lib/pro/save";
   import { today } from "../../lib/dates";
 
   // A quote or an invoice: client (typed, or a client form of Tableaux),
@@ -44,11 +46,20 @@
   let projectId = $state(init?.projectId ?? "");
   // svelte-ignore state_referenced_locally
   let note = $state(init?.note ?? "");
+  // svelte-ignore state_referenced_locally
+  let clientAddress = $state(init?.clientAddress ?? "");
+  // Detailed lines (as typed: "1 000", "12"); empty: one amount.
+  // svelte-ignore state_referenced_locally
+  let lines = $state((init?.lines ?? []).map((l) => ({ label: l.label, qty: String(l.qty).replace(".", ","), unit: (l.unitCents / 100).toFixed(2).replace(".", ",") })));
   let confirmDelete = $state(false);
   let picking = $state<DOMRect | null>(null);
   let items = $state<LinkItem[]>([]);
 
-  const cents = $derived(parseEuros(amount));
+  const parsedLines = $derived<DocLine[]>(lines.map((l) => ({ label: l.label.trim(), qty: parseNumber(l.qty) ?? 0, unitCents: parseEuros(l.unit) ?? 0 })));
+  const cents = $derived(lines.length ? linesTotal(parsedLines) : parseEuros(amount));
+  function detail() {
+    lines = [{ label: title.trim() || "Prestation", qty: "1", unit: amount.trim() || "" }];
+  }
   const issuedDay = $derived(normalizeCell("date", issued));
   const dueDay = $derived(due.trim() ? normalizeCell("date", due) : "");
   const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -61,12 +72,25 @@
     picking = rect;
   }
   $effect(() => { if (rowId) linkIndex().then((l) => (items = l)).catch(() => {}); });
+  /** The client's address from its form (Adresse, Ville… columns), when none is typed. */
+  async function fillAddress(i: LinkItem) {
+    if (clientAddress.trim() || !i.tableId) return;
+    const [cols, rows] = await Promise.all([listColumns(i.tableId), listRows(i.tableId)]);
+    const r = rows.find((x) => x.id === i.id);
+    if (r) clientAddress = rowAddress(r, cols);
+  }
+  async function pdf() {
+    if (!doc) return;
+    await done(() => savePdf({ ...doc!, title, client, clientAddress, note, lines: lines.length ? parsedLines : [], amountCents: cents ?? doc!.amountCents,
+      issuedOn: issuedDay, dueOn: dueDay || doc!.dueOn }));
+  }
 
   async function save() {
     if (!valid || cents === null) return;
     const input = {
       kind, title, client, rowId, projectId: projectId || null, amountCents: cents, issuedOn: issuedDay,
       dueOn: dueDay || defaultDue(issuedDay), note, quoteId: start?.quoteId ?? null,
+      lines: lines.length ? parsedLines.filter((l) => l.label || l.unitCents) : [], clientAddress,
     };
     if (!(await done(() => (doc ? updateDoc(doc.id, input) : addDoc(input))))) return;
     app.financeVersion++;
@@ -106,12 +130,35 @@
           {/if}
         </div>
       </div>
+      <div class="field"><span class="label">Adresse du client <small>(sur le PDF)</small></span>
+        <textarea bind:value={clientAddress} rows="2" placeholder="Rue, code postal, ville"></textarea>
+      </div>
       <div class="field"><span class="label">Objet</span><input bind:value={title} placeholder="Site vitrine + 1 an d'hébergement" maxlength="120" /></div>
-      <div class="row">
-        <div class="field narrow"><span class="label">Montant</span>
-          <div class="money"><input bind:value={amount} inputmode="decimal" placeholder="1200" /><em>€</em></div>
-          {#if cents}<small class="hint">{formatEuros(cents)}</small>{/if}
+      {#if lines.length}
+        <div class="lines">
+          <div class="lh"><span>Désignation</span><span>Qté</span><span>Prix unitaire</span><span>Total</span><span></span></div>
+          {#each lines as l, i (i)}
+            <div class="lr">
+              <input bind:value={l.label} placeholder="Création du site" aria-label="Désignation" />
+              <input bind:value={l.qty} inputmode="decimal" aria-label="Quantité" class="q" />
+              <input bind:value={l.unit} inputmode="decimal" placeholder="0" aria-label="Prix unitaire" class="u" />
+              <span class="t">{formatEuros(lineTotal(parsedLines[i]))}</span>
+              <button type="button" class="ui-btn ghost icon sm" onclick={() => (lines = lines.filter((_, j) => j !== i))} aria-label="Retirer la ligne"><Icon name="x" size={12} /></button>
+            </div>
+          {/each}
+          <div class="lf">
+            <button type="button" class="ui-btn sm ghost" onclick={() => (lines = [...lines, { label: "", qty: "1", unit: "" }])}><Icon name="plus" size={12} /> Ligne</button>
+            <span class="grow"></span><b>Total {formatEuros(cents ?? 0)}</b>
+          </div>
         </div>
+      {/if}
+      <div class="row">
+        {#if !lines.length}
+          <div class="field narrow"><span class="label">Montant <button type="button" class="link" onclick={detail}>détailler</button></span>
+            <div class="money"><input bind:value={amount} inputmode="decimal" placeholder="1200" /><em>€</em></div>
+            {#if cents}<small class="hint">{formatEuros(cents)}</small>{/if}
+          </div>
+        {/if}
         <div class="field"><span class="label">Date</span><input bind:value={issued} placeholder="03/12/2026" class:bad={!isDay(issuedDay)} /></div>
         <div class="field"><span class="label">{kind === "quote" ? "Valable jusqu'au" : "À payer avant le"}</span>
           <input bind:value={due} placeholder={isDay(issuedDay) ? editText("date", defaultDue(issuedDay)) : "dans 30 jours"} class:bad={!!due.trim() && !isDay(dueDay)} />
@@ -130,6 +177,7 @@
           {:else}<button type="button" class="ui-btn ghost danger" onclick={() => (confirmDelete = true)}><Icon name="trash-2" size={14} /> Supprimer</button>{/if}
         {/if}
         <span class="grow"></span>
+        {#if doc}<button type="button" class="ui-btn" onclick={pdf} disabled={!valid}><Icon name="download" size={14} /> PDF</button>{/if}
         <button type="button" class="ui-btn" onclick={onclose}>Annuler</button>
         <button type="submit" class="ui-btn primary" disabled={!valid}>{doc ? "Enregistrer" : "Créer"}</button>
       </div>
@@ -139,12 +187,12 @@
 
 {#if picking}
   <LinkPicker {items} exclude={new Set()} only={["row"]} anchor={picking} onclose={() => (picking = null)}
-    onpick={(i) => { picking = null; rowId = i.id; if (!client.trim()) client = i.title; }} />
+    onpick={(i) => { picking = null; rowId = i.id; if (!client.trim()) client = i.title; fillAddress(i); }} />
 {/if}
 
 <style>
   .backdrop { position: fixed; inset: 0; z-index: var(--z-dialog); background: var(--backdrop); display: flex; align-items: flex-start; justify-content: center; padding-top: 6vh; }
-  .dialog { width: min(600px, calc(100% - 32px)); border-radius: var(--radius); padding: 20px; max-height: 88vh; overflow: auto; }
+  .dialog { width: min(660px, calc(100% - 32px)); border-radius: var(--radius); padding: 20px; max-height: 88vh; overflow: auto; }
   h2 { margin: 0 0 10px; font-size: var(--fs-lg); }
   form { display: flex; flex-direction: column; gap: 10px; }
   .label { display: block; color: var(--text-muted); font-size: var(--fs-xs); margin-bottom: 4px; }
@@ -164,6 +212,14 @@
   .money em { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--text-muted); }
   .hint { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.5; }
   .actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .lines { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px; background: var(--surface); }
+  .lh, .lr { display: grid; grid-template-columns: minmax(0, 1fr) 58px 96px 92px 30px; gap: 6px; align-items: center; }
+  .lh { font-size: var(--fs-2xs); color: var(--text-muted); padding: 0 2px; }
+  .lr input { padding: 6px 8px; }
+  .lr .q, .lr .u { text-align: right; }
+  .lr .t { text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+  .lf { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+  .link { padding: 0; margin-left: 6px; border: none; background: none; color: var(--accent); font: inherit; font-size: var(--fs-2xs); cursor: pointer; text-decoration: underline; }
   .grow { flex: 1; }
   .danger { color: var(--error); }
 </style>

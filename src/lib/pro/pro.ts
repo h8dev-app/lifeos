@@ -31,7 +31,23 @@ export interface ProDoc {
   /** Invoice made from this quote. */
   quoteId: string | null;
   note: string;
+  /** Detailed lines (empty: one line, the subject at the amount). */
+  lines: DocLine[];
+  clientAddress: string;
 }
+
+export interface DocLine {
+  label: string;
+  qty: number;
+  unitCents: number;
+}
+
+/** The lines shown on the PDF: the detailed ones, else one line for the whole amount. */
+export const docLines = (d: Pick<ProDoc, "lines" | "title" | "amountCents">): DocLine[] =>
+  d.lines.length ? d.lines : [{ label: d.title || "Prestation", qty: 1, unitCents: d.amountCents }];
+
+export const lineTotal = (l: DocLine) => Math.round(l.qty * l.unitCents);
+export const linesTotal = (lines: DocLine[]) => lines.reduce((s, l) => s + lineTotal(l), 0);
 
 export const STATUS: Record<DocStatus, { label: string; tone: "" | "ok" | "warn" | "danger" | "muted" }> = {
   draft: { label: "Brouillon", tone: "muted" },

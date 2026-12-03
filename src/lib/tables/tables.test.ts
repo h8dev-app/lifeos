@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   boardGroups, cleanHeaders, editText, dueFollowups, exportGrid, filterRows, formatCell, gridFrom, gsheetCsvUrl, inferColumns, inferType,
-  normalizeCell, parseDate, parseNumber, pickKeyColumn, sortRows, syncPlan, type Column, type DataTable, type Row,
+  normalizeCell, parseDate, parseNumber, pickKeyColumn, rowAddress, sortRows, syncPlan, type Column, type DataTable, type Row,
 } from "./tables";
 
 const col = (id: string, type: Column["type"], more: Partial<Column> = {}): Column => ({
@@ -151,5 +151,13 @@ describe("gsheetCsvUrl", () => {
     expect(gsheetCsvUrl("https://evil.com/spreadsheets/d/x")).toBeNull();
     expect(gsheetCsvUrl("http://docs.google.com/spreadsheets/d/x")).toBeNull();
     expect(gsheetCsvUrl("pas un lien")).toBeNull();
+  });
+});
+
+describe("rowAddress", () => {
+  it("builds an address from the columns", () => {
+    const cols = [col("a", "text", { name: "Adresse" }), col("v", "text", { name: "Ville" }), col("n", "text", { name: "Nom" })];
+    expect(rowAddress(row("r", { a: "2 bd des Américains", v: "Nantes", n: "X" }), cols)).toBe("2 bd des Américains\nNantes");
+    expect(rowAddress(row("r", { n: "X" }), cols)).toBe("");
   });
 });

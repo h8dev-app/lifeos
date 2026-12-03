@@ -216,6 +216,57 @@ pub async fn sheet_save_csv(app: AppHandle, name: String, content: String) -> Re
     .map_err(|e| e.to_string())?
 }
 
+/// Files saved by file_save in this session: the only ones file_open opens.
+static SAVED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// Save dialog, then write the bytes there (PDF of a quote or an invoice).
+/// Returns the path, or None if cancelled.
+#[tauri::command]
+pub async fn file_save(app: AppHandle, name: String, ext: String, data: Vec<u8>) -> Result<Option<String>, String> {
+    let ext = ext.to_ascii_lowercase();
+    if !["pdf", "csv", "md"].contains(&ext.as_str()) {
+        return Err("type de fichier refusé".into());
+    }
+    if data.len() > 20 * 1024 * 1024 {
+        return Err("fichier trop gros".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let clean: String = name.chars().filter(|c| !"/\\:*?\"<>|".contains(*c)).take(80).collect();
+        let mut dialog = app
+            .dialog()
+            .file()
+            .set_title("Enregistrer")
+            .set_file_name(format!("{}.{ext}", if clean.trim().is_empty() { "document" } else { clean.trim() }))
+            .add_filter(ext.to_uppercase(), &[ext.as_str()]);
+        if let Some(w) = app.get_webview_window("main") {
+            dialog = dialog.set_parent(&w);
+        }
+        let Some(file) = dialog.blocking_save_file() else { return Ok(None) };
+        let mut path: PathBuf = file.into_path().map_err(|e| e.to_string())?;
+        if ext_of(&path) != ext {
+            path.set_extension(&ext);
+        }
+        std::fs::write(&path, data).map_err(|e| e.to_string())?;
+        if let Ok(mut saved) = SAVED.lock() {
+            saved.push(path.clone());
+        }
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Open a file saved just before (default app: PDF viewer).
+#[tauri::command]
+pub fn file_open(path: String) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    let known = SAVED.lock().map(|s| s.contains(&p)).unwrap_or(false);
+    if !known {
+        return Err("fichier inconnu".into());
+    }
+    tauri_plugin_opener::open_path(&p, None::<&str>).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

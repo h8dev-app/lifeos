@@ -151,6 +151,8 @@ fn run_main(context: tauri::Context) {
             sheets::sheet_read,
             sheets::sheet_fetch,
             sheets::sheet_save_csv,
+            sheets::file_save,
+            sheets::file_open,
             widgets::widget_open,
             widgets::widget_close,
             island::island_notify,

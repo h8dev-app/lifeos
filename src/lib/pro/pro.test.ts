@@ -3,7 +3,7 @@ import { cashedBetween, contribution, daysLate, deadlines, isLate, nextNumber, p
 
 const doc = (more: Partial<ProDoc>): ProDoc => ({
   id: "d", kind: "invoice", number: "F-2026-001", title: "Site", client: "Dupont", rowId: null, projectId: null, amountCents: 100000,
-  issuedOn: "2026-11-01", dueOn: "2026-12-01", status: "sent", paidOn: null, txnId: null, quoteId: null, note: "", ...more,
+  issuedOn: "2026-11-01", dueOn: "2026-12-01", status: "sent", paidOn: null, txnId: null, quoteId: null, note: "", lines: [], clientAddress: "", ...more,
 });
 
 describe("pro", () => {

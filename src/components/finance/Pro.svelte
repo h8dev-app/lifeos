@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { savePdf } from "../../lib/pro/save";
   import Icon from "../Icon.svelte";
   import DocDialog from "./DocDialog.svelte";
   import { app, done, guard, reloadSettings, say } from "../../lib/app.svelte";
@@ -16,6 +17,7 @@
   let filter = $state<"all" | "quote" | "invoice" | "tocash">("all");
   let dialog = $state<{ doc: ProDoc | null; kind: DocKind; start?: Partial<ProDoc> } | null>(null);
   let showSettings = $state(false);
+  let showInfo = $state(false);
 
   $effect(() => {
     void app.financeVersion;
@@ -41,7 +43,8 @@
   const shown = $derived(docs.filter((d) => filter === "all" ? true
     : filter === "tocash" ? d.kind === "invoice" && d.status === "sent" : d.kind === filter));
 
-  async function set<K extends "proRate" | "proCeiling" | "proDeclare" | "proCfe">(key: K, value: (typeof app.settings)[K]) {
+  type ProKey = "proRate" | "proCeiling" | "proDeclare" | "proCfe" | "proName" | "proTrade" | "proAddress" | "proSiret" | "proEmail" | "proPhone" | "proIban" | "proVatFree" | "proMentions";
+  async function set<K extends ProKey>(key: K, value: (typeof app.settings)[K]) {
     if (await done(() => saveSetting(key, value))) await reloadSettings();
   }
   async function status(d: ProDoc, st: DocStatus) {
@@ -50,7 +53,7 @@
     if (st === "paid") say(`${d.number} payée : ${formatEuros(d.amountCents)} ajoutés aux revenus de Finance.`, "ok");
   }
   function invoiceFrom(q: ProDoc) {
-    dialog = { doc: null, kind: "invoice", start: { kind: "invoice", client: q.client, rowId: q.rowId, projectId: q.projectId, title: q.title, amountCents: q.amountCents, quoteId: q.id } };
+    dialog = { doc: null, kind: "invoice", start: { kind: "invoice", client: q.client, rowId: q.rowId, projectId: q.projectId, title: q.title, amountCents: q.amountCents, quoteId: q.id, lines: q.lines, clientAddress: q.clientAddress } };
   }
   function openClient(d: ProDoc) {
     if (!d.rowId) return;
@@ -95,6 +98,22 @@
       {/if}
     </div>
   </div>
+
+  <details class="settings glass" bind:open={showInfo}>
+    <summary><Icon name="file-text" size={14} /> Mes informations sur les devis et factures (PDF){#if !app.settings.proName.trim() || !app.settings.proSiret.trim()}<span class="todo">à remplir</span>{/if}</summary>
+    <div class="sgrid info">
+      <label>Nom (avec « EI »)<input value={app.settings.proName} placeholder="Prénom Nom EI" onchange={(e) => set("proName", e.currentTarget.value)} /></label>
+      <label>Nom commercial<input value={app.settings.proTrade} placeholder="Facultatif" onchange={(e) => set("proTrade", e.currentTarget.value)} /></label>
+      <label>SIRET<input value={app.settings.proSiret} placeholder="123 456 789 00012" onchange={(e) => set("proSiret", e.currentTarget.value)} /></label>
+      <label>E-mail<input value={app.settings.proEmail} onchange={(e) => set("proEmail", e.currentTarget.value)} /></label>
+      <label>Téléphone<input value={app.settings.proPhone} onchange={(e) => set("proPhone", e.currentTarget.value)} /></label>
+      <label>IBAN (pour le virement)<input value={app.settings.proIban} placeholder="Facultatif" onchange={(e) => set("proIban", e.currentTarget.value)} /></label>
+      <label class="wide">Adresse<textarea rows="2" value={app.settings.proAddress} placeholder="Rue&#10;Code postal Ville" onchange={(e) => set("proAddress", e.currentTarget.value)}></textarea></label>
+      <label class="chk wide"><input type="checkbox" checked={app.settings.proVatFree} onchange={(e) => set("proVatFree", e.currentTarget.checked)} /> Franchise en base de TVA (mention « TVA non applicable, art. 293 B du CGI »)</label>
+      <label class="wide">Mentions en plus (assurance pro, conditions…)<textarea rows="2" value={app.settings.proMentions} onchange={(e) => set("proMentions", e.currentTarget.value)}></textarea></label>
+    </div>
+    <p class="hint">Sur chaque facture : date d'échéance, pas d'escompte, pénalités de retard (trois fois le taux d'intérêt légal) et indemnité de 40 € pour les clients professionnels. Sur chaque devis : durée de validité et « Bon pour accord ». Vérifie les mentions obligatoires pour ton activité (economie.gouv.fr, URSSAF) : LifeOS donne une base, pas un conseil juridique. Ces informations restent sur cet ordinateur.</p>
+  </details>
 
   <details class="settings glass" bind:open={showSettings}>
     <summary><Icon name="settings" size={14} /> Micro-entreprise : taux, déclarations, plafond</summary>
@@ -158,6 +177,7 @@
           </button>
           <span class="acts">
             {#if d.rowId}<button type="button" class="ui-btn ghost icon sm" onclick={() => openClient(d)} title="Ouvrir la fiche client" aria-label="Fiche client"><Icon name="sheet" size={13} /></button>{/if}
+            <button type="button" class="ui-btn ghost icon sm" onclick={() => done(() => savePdf(d))} title="Enregistrer en PDF" aria-label="PDF de {d.number}"><Icon name="download" size={13} /></button>
             {#if d.status === "draft"}
               <button type="button" class="ui-btn sm" onclick={() => status(d, "sent")}>Envoyé{d.kind === "invoice" ? "e" : ""}</button>
             {:else if d.kind === "quote" && d.status === "sent"}
@@ -203,6 +223,11 @@
   .in { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
   .in input { width: 110px; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; outline: none; }
   .in input:focus { border-color: var(--accent); }
+  .info input, .info textarea { width: 100%; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); outline: none; resize: vertical; }
+  .info input:focus, .info textarea:focus { border-color: var(--accent); }
+  .info .wide { grid-column: 1 / -1; }
+  .info .chk input { width: auto; }
+  .todo { margin-left: 8px; padding: 1px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); font-size: var(--fs-2xs); font-weight: 600; }
   .hint { margin: 10px 0 0; font-size: var(--fs-xs); color: var(--text-muted); line-height: 1.5; }
   .dl { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .dl li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
